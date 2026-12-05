@@ -68,6 +68,10 @@ data class PlayerUiState(
     val isBuffering: Boolean = true,
     val isExoBufferingWithPlayIntent: Boolean = false,
     val playbackEnded: Boolean = false,
+    /** True while the MyAnimeList finish check runs; the player stays open until it answers. */
+    val malRateCheckPending: Boolean = false,
+    /** The finish-of-anime rating card to show, when the anime that just ended should be rated. */
+    val malRatePrompt: com.nuvio.tv.data.mal.MalRatePrompt? = null,
     val pendingExitReason: PlayerExitReason? = null,
     val title: String = "",
     val contentName: String? = null, // Series/show name (for series content)

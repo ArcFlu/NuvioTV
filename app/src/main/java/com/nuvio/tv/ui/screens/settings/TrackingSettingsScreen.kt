@@ -70,12 +70,14 @@ fun TrackingSettingsContent(
     traktViewModel: TraktViewModel = hiltViewModel(),
     simklViewModel: SimklSettingsViewModel = hiltViewModel(),
     mdbListViewModel: MdbListTrackerViewModel = hiltViewModel(),
+    malViewModel: MalSettingsViewModel = hiltViewModel(),
     trackingViewModel: TrackingSettingsViewModel = hiltViewModel(),
     initialFocusRequester: FocusRequester? = null
 ) {
     val traktState by traktViewModel.uiState.collectAsStateWithLifecycle()
     val simklState by simklViewModel.uiState.collectAsStateWithLifecycle()
     val mdbListState by mdbListViewModel.uiState.collectAsStateWithLifecycle()
+    val malState by malViewModel.uiState.collectAsStateWithLifecycle()
     val mdbListLibraryLists by mdbListViewModel.libraryLists.collectAsStateWithLifecycle()
     val trackingState by trackingViewModel.uiState.collectAsStateWithLifecycle()
     val rewatchUpgradeRequested by trackingViewModel.rewatchUpgradeRequested.collectAsStateWithLifecycle()
@@ -83,6 +85,7 @@ fun TrackingSettingsContent(
     val traktFocusRequester = initialFocusRequester ?: ownTraktFocusRequester
     val simklFocusRequester = remember { FocusRequester() }
     val mdbListFocusRequester = remember { FocusRequester() }
+    val malFocusRequester = remember { FocusRequester() }
     val libraryFocusRequester = remember { FocusRequester() }
     val watchProgressFocusRequester = remember { FocusRequester() }
     val continueWatchingFocusRequester = remember { FocusRequester() }
@@ -119,12 +122,14 @@ fun TrackingSettingsContent(
         dismissOnConnected,
         traktState.mode,
         simklState.mode,
-        mdbListState.isConnected
+        mdbListState.isConnected,
+        malState.isConnected
     ) {
         val connected = when (dismissOnConnected) {
             TrackingProviderId.TRAKT -> traktState.mode == TraktConnectionMode.CONNECTED
             TrackingProviderId.SIMKL -> simklState.mode == SimklConnectionMode.CONNECTED
             TrackingProviderId.MDBLIST -> mdbListState.isConnected
+            TrackingProviderId.MAL -> malState.isConnected
             null -> false
         }
         if (activeProvider == dismissOnConnected && connected) {
@@ -142,6 +147,7 @@ fun TrackingSettingsContent(
                 TrackingFocusTarget.TRAKT -> traktFocusRequester.requestFocus()
                 TrackingFocusTarget.SIMKL -> simklFocusRequester.requestFocus()
                 TrackingFocusTarget.MDBLIST -> mdbListFocusRequester.requestFocus()
+                TrackingFocusTarget.MAL -> malFocusRequester.requestFocus()
                 TrackingFocusTarget.LIBRARY -> libraryFocusRequester.requestFocus()
                 TrackingFocusTarget.WATCH_PROGRESS -> watchProgressFocusRequester.requestFocus()
                 TrackingFocusTarget.CONTINUE_WATCHING -> continueWatchingFocusRequester.requestFocus()
@@ -157,6 +163,7 @@ fun TrackingSettingsContent(
             TrackingProviderId.TRAKT -> TrackingFocusTarget.TRAKT
             TrackingProviderId.SIMKL -> TrackingFocusTarget.SIMKL
             TrackingProviderId.MDBLIST -> TrackingFocusTarget.MDBLIST
+            TrackingProviderId.MAL -> TrackingFocusTarget.MAL
         }
         activeProvider = provider
         disconnectProvider = null
@@ -190,6 +197,14 @@ fun TrackingSettingsContent(
                     mdbListViewModel.onConnect()
                 }
             }
+            TrackingProviderId.MAL -> {
+                if (malState.isConnected) {
+                    dismissOnConnected = null
+                } else {
+                    dismissOnConnected = provider
+                    malViewModel.onConnect()
+                }
+            }
         }
     }
 
@@ -197,7 +212,10 @@ fun TrackingSettingsContent(
         traktState = traktState,
         simklState = simklState,
         mdbListState = mdbListState,
+        malState = malState,
         trackingState = trackingState,
+        malFocusRequester = malFocusRequester,
+        onMalClick = { openProvider(TrackingProviderId.MAL) },
         traktFocusRequester = traktFocusRequester,
         simklFocusRequester = simklFocusRequester,
         mdbListFocusRequester = mdbListFocusRequester,
@@ -302,6 +320,22 @@ fun TrackingSettingsContent(
                 }
             )
         }
+        TrackingProviderId.MAL -> {
+            MalAccountDialog(
+                state = malState,
+                onStartConnection = malViewModel::onConnect,
+                onDisconnect = {
+                    activeProvider = null
+                    dismissOnConnected = null
+                    disconnectProvider = TrackingProviderId.MAL
+                },
+                onDismiss = {
+                    if (!malState.isConnected) malViewModel.onCancel()
+                    activeProvider = null
+                    dismissOnConnected = null
+                }
+            )
+        }
         null -> Unit
     }
 
@@ -316,6 +350,7 @@ fun TrackingSettingsContent(
                     TrackingProviderId.TRAKT -> R.string.trakt_disconnect_title
                     TrackingProviderId.SIMKL -> R.string.simkl_disconnect_title
                     TrackingProviderId.MDBLIST -> R.string.mdblist_disconnect_title
+                    TrackingProviderId.MAL -> R.string.mal_disconnect_title
                 }
             ),
             subtitle = stringResource(
@@ -323,6 +358,7 @@ fun TrackingSettingsContent(
                     TrackingProviderId.TRAKT -> R.string.trakt_disconnect_subtitle
                     TrackingProviderId.SIMKL -> R.string.simkl_disconnect_subtitle
                     TrackingProviderId.MDBLIST -> R.string.mdblist_disconnect_subtitle
+                    TrackingProviderId.MAL -> R.string.mal_disconnect_subtitle
                 }
             ),
             width = 520.dp,
@@ -344,6 +380,7 @@ fun TrackingSettingsContent(
                             TrackingProviderId.TRAKT -> traktViewModel.onDisconnectClick()
                             TrackingProviderId.SIMKL -> simklViewModel.onDisconnect()
                             TrackingProviderId.MDBLIST -> mdbListViewModel.onDisconnect()
+                            TrackingProviderId.MAL -> malViewModel.onDisconnect()
                         }
                     },
                     primary = true
@@ -563,7 +600,10 @@ internal fun TrackingSettingsOverview(
     mdbListLibraryLists: MdbListLibraryListsUiState = MdbListLibraryListsUiState(),
     onMdbListLibraryListsClick: () -> Unit = {},
     ratingsFocusRequester: FocusRequester? = null,
-    onRatingsClick: () -> Unit = {}
+    onRatingsClick: () -> Unit = {},
+    malState: MalSettingsUiState = MalSettingsUiState(),
+    malFocusRequester: FocusRequester? = null,
+    onMalClick: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     val traktPresentation = traktConnectionPresentation(traktState)
@@ -629,6 +669,20 @@ internal fun TrackingSettingsOverview(
                             modifier = Modifier
                                 .focusRequester(mdbListFocusRequester)
                                 .testTag(TrackingSettingsTestTags.MDBLIST_PROVIDER)
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.mal_name),
+                            subtitle = malState.errorMessage ?: stringResource(R.string.mal_tracking_description),
+                            value = if (malState.isConnected) {
+                                stringResource(R.string.tracking_status_connected)
+                            } else {
+                                stringResource(R.string.tracking_status_disconnected)
+                            },
+                            valueColor = if (malState.isConnected) NuvioTheme.colors.Success else NuvioTheme.colors.TextSecondary,
+                            onClick = onMalClick,
+                            modifier = Modifier
+                                .then(malFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                                .testTag(TrackingSettingsTestTags.MAL_PROVIDER)
                         )
                     }
                 }
@@ -896,6 +950,7 @@ private fun ratingSourceLabel(source: TrackingProviderId?): String = when (sourc
     TrackingProviderId.TRAKT -> stringResource(R.string.trakt_name)
     TrackingProviderId.SIMKL -> stringResource(R.string.simkl_name)
     TrackingProviderId.MDBLIST -> stringResource(R.string.mdblist_name)
+    TrackingProviderId.MAL -> stringResource(R.string.mal_name)
     null -> stringResource(R.string.trakt_setting_off)
 }
 
@@ -904,6 +959,7 @@ private fun ratingSourceDescription(source: TrackingProviderId): String? = when 
     TrackingProviderId.SIMKL -> stringResource(R.string.tracking_ratings_simkl_description)
     TrackingProviderId.MDBLIST -> stringResource(R.string.tracking_ratings_mdblist_description)
     TrackingProviderId.TRAKT -> null
+    TrackingProviderId.MAL -> stringResource(R.string.tracking_ratings_mal_description)
 }
 
 @Composable
@@ -953,6 +1009,7 @@ private enum class TrackingFocusTarget {
     TRAKT,
     SIMKL,
     MDBLIST,
+    MAL,
     LIBRARY,
     WATCH_PROGRESS,
     CONTINUE_WATCHING,
@@ -964,6 +1021,7 @@ internal object TrackingSettingsTestTags {
     const val OVERVIEW_LIST = "tracking_overview_list"
     const val TRAKT_PROVIDER = "tracking_provider_trakt"
     const val SIMKL_PROVIDER = "tracking_provider_simkl"
+    const val MAL_PROVIDER = "tracking_provider_mal"
     const val MDBLIST_PROVIDER = "tracking_provider_mdblist"
     const val MDBLIST_LIBRARY_LISTS = "tracking_mdblist_library_lists"
     const val LIBRARY_SOURCE = "tracking_source_library"
