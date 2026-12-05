@@ -60,6 +60,7 @@ class PlayerViewModel @Inject constructor(
     private val subtitleRepository: com.nuvio.tv.domain.repository.SubtitleRepository,
     private val parentalGuideRepository: ParentalGuideRepository,
     private val trackingScrobbleCoordinator: TrackingScrobbleCoordinator,
+    private val malRatingPrompter: com.nuvio.tv.data.mal.MalRatingPrompter,
     private val addonEventDispatcher: AddonEventDispatcher,
     private val traktEpisodeMappingService: TraktEpisodeMappingService,
     private val skipIntroRepository: SkipIntroRepository,
@@ -124,6 +125,7 @@ class PlayerViewModel @Inject constructor(
         subtitleRepository = subtitleRepository,
         parentalGuideRepository = parentalGuideRepository,
         trackingScrobbleCoordinator = trackingScrobbleCoordinator,
+        malRatingPrompter = malRatingPrompter,
         addonEventDispatcher = addonEventDispatcher,
         traktEpisodeMappingService = traktEpisodeMappingService,
         skipIntroRepository = skipIntroRepository,
@@ -310,6 +312,16 @@ class PlayerViewModel @Inject constructor(
 
     fun bindExoSubtitleView(subtitleView: androidx.media3.ui.SubtitleView?) {
         controller.bindExoSubtitleView(subtitleView)
+    }
+
+    /** Saves the score from the finish-of-anime card; true when MyAnimeList accepted it. */
+    suspend fun submitMalRating(score: Int): Boolean {
+        val prompt = uiState.value.malRatePrompt ?: return false
+        return malRatingPrompter.submit(prompt, score)
+    }
+
+    fun dismissMalRatePrompt() {
+        controller.dismissMalRatePrompt()
     }
 
     fun consumePendingExitReason() {

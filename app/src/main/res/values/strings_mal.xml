@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mal_name">MyAnimeList</string>
+    <string name="mal_tracking_description">Update your anime list and rate anime when you finish them</string>
+    <string name="mal_connected_as">Connected as %1$s</string>
+    <string name="mal_account_fallback">your account</string>
+    <string name="mal_connected_description">Watched episodes update your MyAnimeList, and a rating card appears when you finish an anime.</string>
+    <string name="mal_missing_client">MyAnimeList is not set up in this build</string>
+    <string name="mal_awaiting_instruction">Scan with your phone, open MyAnimeList, press Allow, then paste the address of the page that fails to load.</string>
+    <string name="mal_qr_description">MyAnimeList sign-in QR</string>
+    <string name="mal_disconnect_title">Disconnect MyAnimeList?</string>
+    <string name="mal_disconnect_subtitle">Stop updating MyAnimeList from this profile. Your list is kept.</string>
+    <string name="tracking_ratings_mal_description">Rate anime on MyAnimeList</string>
+    <string name="mal_rate_title">Rate on MyAnimeList</string>
+    <string name="mal_rate_hint">Left / Right: score    OK: save    Back: skip</string>
+    <string name="mal_rate_saving">Saving…</string>
+    <string name="mal_rate_saved">Saved to MyAnimeList</string>
+    <string name="mal_rate_failed">Couldn’t save the score</string>
+    <string-array name="mal_rate_labels">
+        <item>Appalling</item>
+        <item>Horrible</item>
+        <item>Very Bad</item>
+        <item>Bad</item>
+        <item>Average</item>
+        <item>Fine</item>
+        <item>Good</item>
+        <item>Very Good</item>
+        <item>Great</item>
+        <item>Masterpiece</item>
+    </string-array>
+</resources>
