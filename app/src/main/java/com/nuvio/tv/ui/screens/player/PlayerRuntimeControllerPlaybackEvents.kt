@@ -946,6 +946,7 @@ internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
 
     emitAddonPlayerEvent(AddonPlayerAction.STOP)
     emitCompletionScrobbleStop(progressPercent = 100f)
+    startMalRatingCheck()
     if (contentType.equals("cloud", ignoreCase = true)) {
         saveCloudLibraryProgress(position, duration, completed = true)
     } else {
