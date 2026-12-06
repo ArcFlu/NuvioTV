@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.data.mal.isMalPlanToWatch
+import com.nuvio.tv.data.mal.planToWatchRowsWithYears
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
@@ -597,6 +599,12 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     val hideUnreleased = _uiState.value.hideUnreleasedContent
     val titlesSnapshot = customCatalogTitles
 
+    if (malPlanToWatch.dates.value == null &&
+        catalogSnapshot.values.any { it.isMalPlanToWatch() }
+    ) {
+        viewModelScope.launch { if (malPlanToWatch.load()) scheduleUpdateCatalogRows() }
+    }
+
     val (displayRows, baseHeroItems, baseGridItems, fullRowsFiltered) = withContext(Dispatchers.Default) {
         val rawRows = orderedKeys.mapNotNull { key ->
             val row = catalogSnapshot[key] ?: return@mapNotNull null
@@ -757,7 +765,14 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             } else {
                     val catalogRow = displayRowsByKey[key]
                     if (catalogRow != null && catalogRow.items.isNotEmpty()) {
-                        add(HomeRow.Catalog(catalogRow))
+                        val malDates = if (catalogRow.isMalPlanToWatch()) malPlanToWatch.dates.value else null
+                        if (malDates != null) {
+                            // Newest first, with the year rows right under it.
+                            planToWatchRowsWithYears(catalogRow, malDates, LocalDate.now().year)
+                                .forEach { add(HomeRow.Catalog(it)) }
+                        } else {
+                            add(HomeRow.Catalog(catalogRow))
+                        }
                     } else {
                         val placeholder = placeholdersByKey[key]
                         if (placeholder != null) {
