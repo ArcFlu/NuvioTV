@@ -72,7 +72,10 @@ class TrackingSettingsViewModelTest {
             every { source } returns MutableStateFlow(null)
             every { availableSources(any()) } returns emptyList()
         }
-        val viewModel = TrackingSettingsViewModel(controller, settings, mockk(), ratings, trakt, simkl, harness.store, profiles)
+        val mal = mockk<com.nuvio.tv.data.mal.MalAuthRepository> {
+            every { uiState } returns MutableStateFlow(com.nuvio.tv.data.mal.MalAuthUiState())
+        }
+        val viewModel = TrackingSettingsViewModel(controller, settings, mockk(), ratings, trakt, simkl, mal, harness.store, profiles)
         runCurrent()
         assertEquals(setOf(TrackingProviderId.MDBLIST), viewModel.uiState.value.connectedProviderIds)
         val previousCount = reconciliations.size
