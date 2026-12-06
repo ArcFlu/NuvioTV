@@ -1,5 +1,6 @@
 package com.nuvio.tv.data.mal
 
+import android.util.Log
 import com.nuvio.tv.core.tracking.TrackingExternalIds
 import java.net.URLEncoder
 import javax.inject.Inject
@@ -110,12 +111,29 @@ class MalApi @Inject constructor(
         return malJson.decodeFromString<MalAnimeInfo>(response.body)
     }
 
-    /** The parent story of [malId] (the main series for an OVA or special), or null. */
+    /**
+     * The main series of a side story such as an OVA or special: the first related entry (parent
+     * story, then prequel, then sequel) that MAL types as TV or movie. Null when there is none.
+     */
     internal suspend fun parentStory(malId: Long): Long? {
         val headers = auth.authorizedHeaders() ?: return null
         val response = http.request("GET", "$MAL_API_BASE/anime/$malId?fields=related_anime", headers)
-        if (response.status !in 200..299) return null
-        return parseMalParentStory(response.body)
+        if (response.status !in 200..299) {
+            Log.d("MalApi", "related lookup for mal=$malId failed: HTTP ${response.status}")
+            return null
+        }
+        for (candidate in parseMalMainSeriesCandidates(response.body)) {
+            val typed = http.request("GET", "$MAL_API_BASE/anime/$candidate?fields=media_type", headers)
+            if (typed.status !in 200..299) continue
+            val mediaType = runCatching { malJson.decodeFromString<MalMediaTypeResponse>(typed.body) }
+                .getOrNull()?.mediaType
+            if (isMainMalMediaType(mediaType)) {
+                Log.d("MalApi", "mal=$malId is a side story of mal=$candidate ($mediaType)")
+                return candidate
+            }
+        }
+        Log.d("MalApi", "mal=$malId related=${malRelationSummary(response.body)}: no main series found")
+        return null
     }
 
     /** The signed-in user's Plan To Watch list with start dates (works for private lists). */
@@ -184,10 +202,29 @@ internal data class MalRelatedAnime(
 @Serializable
 internal data class MalRelatedResponse(@SerialName("related_anime") val related: List<MalRelatedAnime> = emptyList())
 
-/** The MAL id of the parent story in a related-anime list, or null when there is none. */
-internal fun parseMalParentStory(body: String): Long? =
+/**
+ * Related entries that may be the main series of a side story, best first: its parent story, then
+ * its prequel or sequel (MAL links an "episode 0" OVA to the series as a sequel).
+ */
+internal fun parseMalMainSeriesCandidates(body: String): List<Long> {
+    val related = runCatching { malJson.decodeFromString<MalRelatedResponse>(body) }.getOrNull()?.related
+        ?: return emptyList()
+    return listOf("parent_story", "prequel", "sequel")
+        .mapNotNull { type -> related.firstOrNull { it.relationType == type && it.node.id > 0 }?.node?.id }
+        .distinct()
+}
+
+@Serializable
+internal data class MalMediaTypeResponse(@SerialName("media_type") val mediaType: String? = null)
+
+/** True for MAL media types that are the show itself (TV or movie). */
+internal fun isMainMalMediaType(mediaType: String?): Boolean =
+    mediaType?.lowercase() == "tv" || mediaType?.lowercase() == "movie"
+
+/** "relation_type:id" pairs of a related-anime response, for the log. */
+internal fun malRelationSummary(body: String): String =
     runCatching { malJson.decodeFromString<MalRelatedResponse>(body) }.getOrNull()
-        ?.related?.firstOrNull { it.relationType == "parent_story" && it.node.id > 0 }?.node?.id
+        ?.related?.joinToString(",") { "${it.relationType}:${it.node.id}" } ?: "unreadable"
 
 internal fun parseAniZipMalId(body: String): Long? =
     runCatching { malJson.decodeFromString<AniZipResponse>(body).mappings?.malId }
