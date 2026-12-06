@@ -306,6 +306,72 @@ class MalIdResolverTest {
         assertEquals(1, http.calls.size)
     }
 
+    private val ovaBody = """{"mappings":{"mal_id":8857,"type":"OVA","imdb_id":"tt2098308"}}"""
+    private val tvBody = """{"mappings":{"mal_id":10165,"type":"TV","imdb_id":"tt2098308"}}"""
+
+    @Test
+    fun `ani zip type tells main entries from side stories`() {
+        assertEquals("OVA", parseAniZipType(ovaBody))
+        assertEquals("TV", parseAniZipType(tvBody))
+        assertNull(parseAniZipType("""{"mappings":{"mal_id":1}}"""))
+        assertEquals(true, isMainAniZipType("TV"))
+        assertEquals(true, isMainAniZipType("MOVIE"))
+        assertEquals(true, isMainAniZipType(null))
+        assertEquals(false, isMainAniZipType("OVA"))
+        assertEquals(false, isMainAniZipType("SPECIAL"))
+        assertEquals(false, isMainAniZipType("MUSIC"))
+    }
+
+    @Test
+    fun `the parent story is read from the related anime`() {
+        val body = """{"related_anime":[
+            {"node":{"id":3,"title":"Sequel"},"relation_type":"sequel"},
+            {"node":{"id":10165,"title":"Nichijou"},"relation_type":"parent_story"}]}"""
+        assertEquals(10165L, parseMalParentStory(body))
+        assertNull(parseMalParentStory("""{"related_anime":[{"node":{"id":3},"relation_type":"sequel"}]}"""))
+        assertNull(parseMalParentStory("not json"))
+    }
+
+    @Test
+    fun `an imdb id that maps to an ova resolves to its parent story`() = runBlocking {
+        val http = FakeHttp { _, _, _ -> MalHttpResponse(200, ovaBody) }
+        val asked = mutableListOf<Long>()
+        val resolver = MalIdResolver(http) { id -> asked += id; 10165L }
+        val ids = TrackingExternalIds(imdb = "tt2098308")
+
+        assertEquals(10165L, resolver.resolve(ids, null))
+        assertEquals(10165L, resolver.resolve(ids, 1))
+        assertEquals(listOf(8857L), asked) // remembered after the first lookup
+    }
+
+    @Test
+    fun `an ova without a parent story is kept`() = runBlocking {
+        val http = FakeHttp { _, _, _ -> MalHttpResponse(200, ovaBody) }
+        val resolver = MalIdResolver(http) { null }
+        assertEquals(8857L, resolver.resolve(TrackingExternalIds(imdb = "tt2098308"), null))
+    }
+
+    @Test
+    fun `a main tv entry and kitsu lookups never ask for a parent`() = runBlocking {
+        var parentAsked = false
+        val tv = MalIdResolver(FakeHttp { _, _, _ -> MalHttpResponse(200, tvBody) }) { parentAsked = true; 1L }
+        assertEquals(10165L, tv.resolve(TrackingExternalIds(imdb = "tt2098308"), null))
+        val kitsu = MalIdResolver(FakeHttp { _, _, _ -> MalHttpResponse(200, ovaBody) }) { parentAsked = true; 1L }
+        assertEquals(8857L, kitsu.resolve(TrackingExternalIds(kitsu = 5512), null))
+        assertEquals(false, parentAsked)
+    }
+
+    @Test
+    fun `a failed parent lookup uses the entry now and is not remembered`() = runBlocking {
+        var attempts = 0
+        val http = FakeHttp { _, _, _ -> MalHttpResponse(200, ovaBody) }
+        val resolver = MalIdResolver(http) { attempts++; if (attempts == 1) error("offline") else 10165L }
+        val ids = TrackingExternalIds(imdb = "tt2098308")
+
+        assertEquals(8857L, resolver.resolve(ids, null))
+        assertEquals(10165L, resolver.resolve(ids, null))
+    }
+
     @Test
     fun `a mal id already known skips the lookup`() = runBlocking {
         val http = FakeHttp { _, _, _ -> MalHttpResponse(500, "") }
