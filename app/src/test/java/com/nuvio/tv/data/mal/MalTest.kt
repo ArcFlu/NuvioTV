@@ -323,13 +323,29 @@ class MalIdResolverTest {
     }
 
     @Test
-    fun `the parent story is read from the related anime`() {
+    fun `main series candidates prefer the parent story then prequel then sequel`() {
         val body = """{"related_anime":[
-            {"node":{"id":3,"title":"Sequel"},"relation_type":"sequel"},
-            {"node":{"id":10165,"title":"Nichijou"},"relation_type":"parent_story"}]}"""
-        assertEquals(10165L, parseMalParentStory(body))
-        assertNull(parseMalParentStory("""{"related_anime":[{"node":{"id":3},"relation_type":"sequel"}]}"""))
-        assertNull(parseMalParentStory("not json"))
+            {"node":{"id":3,"title":"A"},"relation_type":"sequel"},
+            {"node":{"id":2,"title":"B"},"relation_type":"prequel"},
+            {"node":{"id":9,"title":"C"},"relation_type":"side_story"},
+            {"node":{"id":1,"title":"D"},"relation_type":"parent_story"}]}"""
+        assertEquals(listOf(1L, 2L, 3L), parseMalMainSeriesCandidates(body))
+        // MAL lists the Nichijou "Episode 0" OVA with the series as its sequel.
+        assertEquals(
+            listOf(10165L),
+            parseMalMainSeriesCandidates("""{"related_anime":[{"node":{"id":10165},"relation_type":"sequel"}]}""")
+        )
+        assertEquals(emptyList<Long>(), parseMalMainSeriesCandidates("""{"related_anime":[{"node":{"id":9},"relation_type":"other"}]}"""))
+        assertEquals(emptyList<Long>(), parseMalMainSeriesCandidates("not json"))
+    }
+
+    @Test
+    fun `only tv and movie media types count as the main series`() {
+        assertEquals(true, isMainMalMediaType("tv"))
+        assertEquals(true, isMainMalMediaType("movie"))
+        assertEquals(false, isMainMalMediaType("ova"))
+        assertEquals(false, isMainMalMediaType("special"))
+        assertEquals(false, isMainMalMediaType(null))
     }
 
     @Test
