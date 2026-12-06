@@ -110,6 +110,14 @@ class MalApi @Inject constructor(
         return malJson.decodeFromString<MalAnimeInfo>(response.body)
     }
 
+    /** The parent story of [malId] (the main series for an OVA or special), or null. */
+    internal suspend fun parentStory(malId: Long): Long? {
+        val headers = auth.authorizedHeaders() ?: return null
+        val response = http.request("GET", "$MAL_API_BASE/anime/$malId?fields=related_anime", headers)
+        if (response.status !in 200..299) return null
+        return parseMalParentStory(response.body)
+    }
+
     /** The signed-in user's Plan To Watch list with start dates (works for private lists). */
     internal suspend fun planToWatch(): List<MalPublicListEntry>? {
         val headers = auth.authorizedHeaders() ?: return null
@@ -154,7 +162,32 @@ class MalApi @Inject constructor(
 private data class AniZipResponse(val mappings: AniZipMappings? = null)
 
 @Serializable
-private data class AniZipMappings(@SerialName("mal_id") val malId: Long? = null)
+private data class AniZipMappings(
+    @SerialName("mal_id") val malId: Long? = null,
+    val type: String? = null
+)
+
+/** ani.zip's media type for the mapped entry ("TV", "MOVIE", "OVA", "SPECIAL", ...), upper-cased. */
+internal fun parseAniZipType(body: String): String? =
+    runCatching { malJson.decodeFromString<AniZipResponse>(body).mappings?.type }
+        .getOrNull()?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+
+/** True for the entries that are the show itself; OVAs, specials and music videos are side stories. */
+internal fun isMainAniZipType(type: String?): Boolean = type == null || type == "TV" || type == "MOVIE"
+
+@Serializable
+internal data class MalRelatedAnime(
+    val node: MalListNode = MalListNode(),
+    @SerialName("relation_type") val relationType: String? = null
+)
+
+@Serializable
+internal data class MalRelatedResponse(@SerialName("related_anime") val related: List<MalRelatedAnime> = emptyList())
+
+/** The MAL id of the parent story in a related-anime list, or null when there is none. */
+internal fun parseMalParentStory(body: String): Long? =
+    runCatching { malJson.decodeFromString<MalRelatedResponse>(body) }.getOrNull()
+        ?.related?.firstOrNull { it.relationType == "parent_story" && it.node.id > 0 }?.node?.id
 
 internal fun parseAniZipMalId(body: String): Long? =
     runCatching { malJson.decodeFromString<AniZipResponse>(body).mappings?.malId }
@@ -169,9 +202,21 @@ internal fun aniZipQueryFor(ids: TrackingExternalIds, season: Int?): String? = w
     else -> null
 }
 
-/** Maps IMDb/Kitsu/MAL ids to a MAL id. A 404 from ani.zip means the title is not an anime. */
+/**
+ * Maps IMDb/Kitsu/MAL ids to a MAL id. A 404 from ani.zip means the title is not an anime. An IMDb id
+ * can map to an OVA or special that shares the show's id, so a side story found that way is replaced
+ * by its parent story through [parentOf] (the entry itself is kept when it has none).
+ */
 @Singleton
-class MalIdResolver @Inject constructor(private val http: MalHttp) {
+class MalIdResolver internal constructor(
+    private val http: MalHttp,
+    private val parentOf: suspend (Long) -> Long?
+) {
+    @Inject
+    constructor(http: MalHttp, api: MalApi) : this(http, { id -> api.parentStory(id) })
+
+    internal constructor(http: MalHttp) : this(http, { null })
+
     private val cache = mutableMapOf<String, Long?>()
     private val lock = Mutex()
 
@@ -186,10 +231,20 @@ class MalIdResolver @Inject constructor(private val http: MalHttp) {
         } catch (_: Exception) {
             return null
         }
-        val malId = when {
+        var malId = when {
             response.status == 404 -> null
             response.status in 200..299 -> parseAniZipMalId(response.body)
             else -> return null // transient: do not cache
+        }
+        if (malId != null && query.startsWith("imdb_id=") && !isMainAniZipType(parseAniZipType(response.body))) {
+            val parent = try {
+                parentOf(malId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return malId // transient: use the entry now, look again next time
+            }
+            if (parent != null) malId = parent
         }
         lock.withLock { cache[query] = malId }
         return malId
