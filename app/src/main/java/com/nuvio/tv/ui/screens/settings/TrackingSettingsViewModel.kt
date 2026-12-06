@@ -14,6 +14,7 @@ import com.nuvio.tv.core.tracking.effectiveTrackingSourceSelection
 import com.nuvio.tv.data.local.TraktAuthDataStore
 import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.WatchProgressSource
+import com.nuvio.tv.data.mal.MalAuthRepository
 import com.nuvio.tv.data.mdblist.MdbListAuthStore
 import com.nuvio.tv.data.simkl.SimklAnimeIdPreference
 import com.nuvio.tv.data.simkl.SimklAuthRepository
@@ -111,6 +112,7 @@ class TrackingSettingsViewModel @Inject constructor(
     private val trackingRatings: TrackingRatings,
     traktAuthDataStore: TraktAuthDataStore,
     private val simklAuthRepository: SimklAuthRepository,
+    malAuth: MalAuthRepository,
     mdbListAuth: MdbListAuthStore,
     profiles: ProfileManager
 ) : ViewModel() {
@@ -128,11 +130,12 @@ class TrackingSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val connected = combine(traktAuthDataStore.state, simklAuthRepository.state, mdbListAuth.state, profiles.activeProfileId) { trakt, simkl, mdblist, profileId ->
+            val connected = combine(traktAuthDataStore.state, simklAuthRepository.state, mdbListAuth.state, malAuth.uiState, profiles.activeProfileId) { trakt, simkl, mdblist, mal, profileId ->
                 if (mdblist.scope.profileId != profileId) null else buildSet<TrackingProviderId> {
                     if (trakt.isAuthenticated) add(TrackingProviderId.TRAKT)
                     if (simkl.isAuthenticated) add(TrackingProviderId.SIMKL)
                     if (mdblist.isAuthenticated) add(TrackingProviderId.MDBLIST)
+                    if (mal.isAuthenticated) add(TrackingProviderId.MAL)
                 }
             }
             val simklPreferences = combine(

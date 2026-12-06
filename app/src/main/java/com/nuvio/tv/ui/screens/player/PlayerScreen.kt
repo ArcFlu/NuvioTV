@@ -434,7 +434,9 @@ fun PlayerScreen(
         uiState.error,
         uiState.pendingExitReason,
         shouldConfirmNextEpisodeOnEnd,
-        postPlayRecommendationState.blocksNaturalCompletion
+        postPlayRecommendationState.blocksNaturalCompletion,
+        uiState.malRateCheckPending,
+        uiState.malRatePrompt
     ) {
         val explicitReason = uiState.pendingExitReason
         val shouldDispatchNatural = uiState.playbackEnded &&
@@ -442,6 +444,8 @@ fun PlayerScreen(
             uiState.postPlayMode?.blocksNaturalCompletion() != true &&
             !postPlayRecommendationState.blocksNaturalCompletion &&
             !shouldConfirmNextEpisodeOnEnd &&
+            !uiState.malRateCheckPending &&
+            uiState.malRatePrompt == null &&
             explicitReason == null
         when {
             explicitReason == PlayerExitReason.StillWatchingPrompt -> {
@@ -1499,6 +1503,14 @@ fun PlayerScreen(
                 onContinue = continueToNextEpisodeFromEndPrompt,
                 onReturnToDetails = returnToDetailsFromEndPrompt,
                 modifier = playerControlsDim
+            )
+        }
+
+        uiState.malRatePrompt?.let { prompt ->
+            MalRatingOverlay(
+                prompt = prompt,
+                onSave = viewModel::submitMalRating,
+                onDismiss = viewModel::dismissMalRatePrompt
             )
         }
 
