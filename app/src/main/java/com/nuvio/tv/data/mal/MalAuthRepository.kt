@@ -226,6 +226,12 @@ class MalAuthRepository(
         publish()
     }
 
+    /** The signed-in MAL username, loading the stored sign-in first; null when signed out. */
+    fun signedInUsername(): String? = synchronized(lock) {
+        ensureLoaded()
+        authState.username?.takeIf { it.isNotBlank() }
+    }
+
     /** Bearer headers with a fresh token, or null when signed out or the refresh failed. */
     suspend fun authorizedHeaders(): Map<String, String>? {
         synchronized(lock) { ensureLoaded() }

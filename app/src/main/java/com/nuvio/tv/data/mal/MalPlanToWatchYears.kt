@@ -2,6 +2,7 @@ package com.nuvio.tv.data.mal
 
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.MetaPreview
+import android.util.Log
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -126,7 +127,7 @@ class MalPlanToWatchSource internal constructor(
 ) {
     @Inject
     constructor(auth: MalAuthRepository, http: MalHttp) : this(
-        { auth.uiState.value.username },
+        { auth.signedInUsername() },
         { user -> fetchPublicPlanToWatch(http, user) }
     )
 
@@ -137,12 +138,17 @@ class MalPlanToWatchSource internal constructor(
 
     /** Fetches the dates for the signed-in user; true when new dates arrived and Home should rebuild. */
     suspend fun load(): Boolean {
-        val user = username()?.takeIf { it.isNotBlank() } ?: return false
+        val user = username()?.takeIf { it.isNotBlank() }
+        if (user == null) {
+            Log.d(LOG_TAG, "no MAL username yet")
+            return false
+        }
         if (loadedFor == user) return false
         loadedFor = user
         val entries = runCatching { fetchEntries(user) }
             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .getOrNull()
+        Log.d(LOG_TAG, "public Plan To Watch list: ${entries?.size ?: "unavailable"} entries")
         if (entries == null) {
             loadedFor = null
             return false
@@ -157,6 +163,8 @@ class MalPlanToWatchSource internal constructor(
     }
 }
 
+private const val LOG_TAG = "MalPlanToWatch"
+
 private val publicListJson = Json { ignoreUnknownKeys = true }
 
 /** The public Plan To Watch list (status 6) of [username]; null when it cannot be read. */
@@ -169,7 +177,10 @@ internal suspend fun fetchPublicPlanToWatch(http: MalHttp, username: String): Li
             method = "GET",
             url = "https://myanimelist.net/animelist/$name/load.json?status=6&offset=$offset"
         )
-        if (response.status !in 200..299) return null
+        if (response.status !in 200..299) {
+            Log.d(LOG_TAG, "public list request failed: HTTP ${response.status}")
+            return null
+        }
         val page = runCatching {
             publicListJson.decodeFromString<List<MalPublicListEntry>>(response.body)
         }.getOrNull() ?: return null
