@@ -101,7 +101,9 @@ class MalRatings @Inject constructor(
         if (!synchronized(lock) { loadingScores.add(malId) }) return
         scope.launch {
             try {
-                val score = api.anime(malId)?.myListStatus?.score ?: return@launch
+                val info = api.anime(malId)
+                Log.d(LOG_TAG, "mal=$malId score lookup status=${info?.myListStatus?.status} score=${info?.myListStatus?.score}")
+                val score = info?.myListStatus?.score ?: return@launch
                 synchronized(lock) { scores[malId] = score }
                 version.value += 1
             } catch (error: CancellationException) {
