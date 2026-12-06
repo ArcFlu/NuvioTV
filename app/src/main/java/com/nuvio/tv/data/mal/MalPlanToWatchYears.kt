@@ -3,7 +3,6 @@ package com.nuvio.tv.data.mal
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.MetaPreview
 import android.util.Log
-import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,7 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** The MAL Plan To Watch catalog of the mal-stremio addon. */
 const val MAL_PLAN_TO_WATCH_ADDON_ID = "com.sagetendo.mal-stremio-addon"
@@ -119,20 +117,22 @@ internal fun planToWatchRowsWithYears(
     return listOf(sorted) + yearRows
 }
 
-/** Loads the start dates of the signed-in user's public MAL Plan To Watch list once per user. */
+/** Loads the start dates of the signed-in user's MAL Plan To Watch list once per user. */
 @Singleton
 class MalPlanToWatchSource internal constructor(
     private val username: () -> String?,
-    private val fetchEntries: suspend (String) -> List<MalPublicListEntry>?
+    private val fetchEntries: suspend () -> List<MalPublicListEntry>?,
+    private val now: () -> Long = System::currentTimeMillis
 ) {
     @Inject
-    constructor(auth: MalAuthRepository, http: MalHttp) : this(
+    constructor(auth: MalAuthRepository, api: MalApi) : this(
         { auth.signedInUsername() },
-        { user -> fetchPublicPlanToWatch(http, user) }
+        { api.planToWatch() }
     )
 
     private val _dates = MutableStateFlow<MalPlanToWatchDates?>(null)
     private var loadedFor: String? = null
+    private var retryAfter = 0L
 
     internal val dates: StateFlow<MalPlanToWatchDates?> = _dates.asStateFlow()
 
@@ -140,17 +140,27 @@ class MalPlanToWatchSource internal constructor(
     suspend fun load(): Boolean {
         val user = username()?.takeIf { it.isNotBlank() }
         if (user == null) {
-            Log.d(LOG_TAG, "no MAL username yet")
+            Log.d(LOG_TAG, "not signed in to MyAnimeList")
             return false
         }
         if (loadedFor == user) return false
+        if (now() < retryAfter) return false
         loadedFor = user
-        val entries = runCatching { fetchEntries(user) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-            .getOrNull()
-        Log.d(LOG_TAG, "public Plan To Watch list: ${entries?.size ?: "unavailable"} entries")
+        val entries = try {
+            fetchEntries()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: MalApiException) {
+            Log.d(LOG_TAG, "Plan To Watch list request failed: HTTP ${error.status}")
+            null
+        } catch (error: Exception) {
+            Log.d(LOG_TAG, "Plan To Watch list failed: ${error.javaClass.simpleName}")
+            null
+        }
+        Log.d(LOG_TAG, "Plan To Watch list: ${entries?.size ?: "unavailable"} entries")
         if (entries == null) {
             loadedFor = null
+            retryAfter = now() + RETRY_COOLDOWN_MS
             return false
         }
         _dates.value = MalPlanToWatchDates(entries)
@@ -165,28 +175,5 @@ class MalPlanToWatchSource internal constructor(
 
 private const val LOG_TAG = "MalPlanToWatch"
 
-private val publicListJson = Json { ignoreUnknownKeys = true }
-
-/** The public Plan To Watch list (status 6) of [username]; null when it cannot be read. */
-internal suspend fun fetchPublicPlanToWatch(http: MalHttp, username: String): List<MalPublicListEntry>? {
-    val entries = mutableListOf<MalPublicListEntry>()
-    var offset = 0
-    while (offset < 3000) {
-        val name = URLEncoder.encode(username, "UTF-8")
-        val response = http.request(
-            method = "GET",
-            url = "https://myanimelist.net/animelist/$name/load.json?status=6&offset=$offset"
-        )
-        if (response.status !in 200..299) {
-            Log.d(LOG_TAG, "public list request failed: HTTP ${response.status}")
-            return null
-        }
-        val page = runCatching {
-            publicListJson.decodeFromString<List<MalPublicListEntry>>(response.body)
-        }.getOrNull() ?: return null
-        entries += page
-        if (page.size < 300) break
-        offset += page.size
-    }
-    return entries
-}
+/** After a failed load, Home passes do not refetch for this long. */
+private const val RETRY_COOLDOWN_MS = 60_000L

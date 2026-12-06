@@ -4,7 +4,11 @@ import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import org.junit.Assert.assertEquals
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MalPlanToWatchYearsTest {
@@ -40,5 +44,63 @@ class MalPlanToWatchYearsTest {
             listOf("New", "Last year", "Mid", "Old", "Undated"),
             items.sortedByMalStartDate(dates).map { it.name }
         )
+    }
+
+    @Test
+    fun convertsApiV2StartDates() {
+        assertEquals("08-04-2026", malIsoDateToDisplay("2026-04-08"))
+        assertEquals("00-04-2026", malIsoDateToDisplay("2026-04"))
+        assertEquals("00-00-2026", malIsoDateToDisplay("2026"))
+        assertNull(malIsoDateToDisplay(null))
+        assertNull(malIsoDateToDisplay(""))
+        assertEquals(MalStartDate(2026, 4, 8), parseMalStartDate(malIsoDateToDisplay("2026-04-08")))
+        assertEquals(MalStartDate(2026, 0, 0), parseMalStartDate(malIsoDateToDisplay("2026")))
+    }
+
+    @Test
+    fun decodesApiV2ListPage() {
+        val body = """{"data":[
+            {"node":{"id":57,"title":"Beastars","start_date":"2019-10-09",
+              "alternative_titles":{"en":"Beastars","ja":"x"},"main_picture":{"medium":"u"}},
+             "list_status":{"status":"plan_to_watch"}},
+            {"node":{"id":9,"title":"No date"}}],
+          "paging":{"next":"https://api.myanimelist.net/v2/users/@me/animelist?offset=100"}}"""
+        val page = Json { ignoreUnknownKeys = true }.decodeFromString<MalListPage>(body)
+        val entries = page.data.map { it.node.toPublicEntry() }
+        assertEquals(listOf(57L, 9L), entries.map { it.animeId })
+        assertEquals("09-10-2019", entries[0].startDate)
+        assertNull(entries[1].startDate)
+        assertTrue(page.paging?.next?.contains("offset=100") == true)
+    }
+
+    @Test
+    fun sourceLoadsDatesOnceAndRetriesAfterAFailure() = runBlocking {
+        var calls = 0
+        var fail = true
+        var clock = 1_000L
+        val source = MalPlanToWatchSource(
+            username = { "someone" },
+            fetchEntries = {
+                calls++
+                if (fail) null else listOf(MalPublicListEntry(1, "A", null, "01-01-2026"))
+            },
+            now = { clock }
+        )
+        assertFalse(source.load())
+        assertNull(source.dates.value)
+        fail = false
+        assertFalse(source.load()) // inside the cooldown: no refetch
+        assertEquals(1, calls)
+        clock += 61_000L
+        assertTrue(source.load())
+        assertEquals(MalStartDate(2026, 1, 1), source.dates.value?.dateOf(item(1, "A")))
+        assertFalse(source.load())
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun sourceDoesNothingWhenSignedOut() = runBlocking {
+        val source = MalPlanToWatchSource(username = { null }, fetchEntries = { error("must not fetch") })
+        assertFalse(source.load())
     }
 }

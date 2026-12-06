@@ -36,6 +36,45 @@ internal data class MalAnimeInfo(
     @SerialName("my_list_status") val myListStatus: MalListStatus? = null
 )
 
+@Serializable
+internal data class MalListNode(
+    val id: Long = 0,
+    val title: String? = null,
+    @SerialName("start_date") val startDate: String? = null,
+    @SerialName("alternative_titles") val alternativeTitles: MalAlternativeTitles? = null
+)
+
+@Serializable
+internal data class MalAlternativeTitles(val en: String? = null)
+
+@Serializable
+internal data class MalListItem(val node: MalListNode = MalListNode())
+
+@Serializable
+internal data class MalListPaging(val next: String? = null)
+
+@Serializable
+internal data class MalListPage(val data: List<MalListItem> = emptyList(), val paging: MalListPaging? = null)
+
+/**
+ * Turns MAL API v2's ISO start date ("2026-04-08", "2026-04" or "2026") into the dd-mm-yyyy form
+ * [parseMalStartDate] reads, with "00" for the parts MAL does not know.
+ */
+internal fun malIsoDateToDisplay(iso: String?): String? {
+    val parts = iso?.split("-") ?: return null
+    val year = parts.getOrNull(0)?.takeIf { it.length == 4 && it.toIntOrNull() != null } ?: return null
+    val month = parts.getOrNull(1)?.takeIf { it.toIntOrNull() != null } ?: "00"
+    val day = parts.getOrNull(2)?.takeIf { it.toIntOrNull() != null } ?: "00"
+    return "$day-$month-$year"
+}
+
+internal fun MalListNode.toPublicEntry() = MalPublicListEntry(
+    animeId = id,
+    title = title,
+    titleEnglish = alternativeTitles?.en?.takeIf { it.isNotBlank() },
+    startDate = malIsoDateToDisplay(startDate)
+)
+
 internal class MalApiException(val status: Int) : Exception("MyAnimeList request failed ($status)")
 
 private val malJson = Json { ignoreUnknownKeys = true }
@@ -69,6 +108,24 @@ class MalApi @Inject constructor(
         if (response.status == 404) return null
         if (response.status !in 200..299) throw MalApiException(response.status)
         return malJson.decodeFromString<MalAnimeInfo>(response.body)
+    }
+
+    /** The signed-in user's Plan To Watch list with start dates (works for private lists). */
+    internal suspend fun planToWatch(): List<MalPublicListEntry>? {
+        val headers = auth.authorizedHeaders() ?: return null
+        val entries = mutableListOf<MalPublicListEntry>()
+        var url: String? = "$MAL_API_BASE/users/@me/animelist?status=plan_to_watch" +
+            "&fields=start_date,alternative_titles&limit=100&nsfw=true"
+        var pages = 0
+        while (url != null && pages < 50) {
+            val response = http.request("GET", url, headers)
+            if (response.status !in 200..299) throw MalApiException(response.status)
+            val page = malJson.decodeFromString<MalListPage>(response.body)
+            entries += page.data.map { it.node.toPublicEntry() }
+            url = page.paging?.next
+            pages++
+        }
+        return entries
     }
 
     internal suspend fun updateStatus(malId: Long, update: MalUpdate): Boolean =
