@@ -372,7 +372,8 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
-        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuviodebug.com")
+        // The sideloaded full debug build replaces the installed app (same id) instead of installing a second one.
+        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuvio.app")
     }
     // Only the full flavor ships the in-app updater.
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->
