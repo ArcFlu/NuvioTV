@@ -93,6 +93,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -125,6 +126,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -2886,33 +2888,18 @@ private fun PlayerControlsOverlay(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Top gradient
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.7f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-
         // Bottom gradient
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(300.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.8f)
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.5f to Color.Black.copy(alpha = 0.55f),
+                            1f to Color.Black.copy(alpha = 0.88f)
                         )
                     )
                 )
@@ -2945,10 +2932,19 @@ private fun PlayerControlsOverlay(
                         uiState.title
                     }
 
+                    if (!uiState.isPlaying && !uiState.isExoBufferingWithPlayIntent) {
+                        Text(
+                            text = stringResource(R.string.player_paused_label).uppercase(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = NuvioTheme.colors.Secondary,
+                            letterSpacing = 2.sp,
+                            modifier = Modifier.padding(bottom = NuvioTheme.spacing.xs)
+                        )
+                    }
                     Text(
                         text = displayName,
                         modifier = Modifier.reportRightEdge("name", titleRights),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -3049,9 +3045,6 @@ private fun PlayerControlsOverlay(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
-                    val hasSubtitleControl = uiState.subtitleTracks.isNotEmpty() || uiState.addonSubtitles.isNotEmpty()
-                    val hasAudioControl = uiState.audioTracks.isNotEmpty()
                     val showNextEpisodeButton = uiState.nextEpisode?.hasAired == true &&
                         (uiState.postPlayMode as? PostPlayMode.AutoPlay)?.let {
                             !it.searching && it.countdownSec == null
@@ -3066,7 +3059,8 @@ private fun PlayerControlsOverlay(
                         focusRequester = playPauseFocusRequester,
                         upFocusRequester = progressUpTarget,
                         onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
+                        onFocused = onResetHideTimer,
+                        size = NuvioTheme.spacing.xxxl * 1.25f
                     )
 
                     if (showNextEpisodeButton) {
@@ -3080,6 +3074,16 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
+                }
+
+                // Right side: tracks, sources, episodes and the rest, as in Stremio Origin.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val hasEpisodeContext = uiState.currentSeason != null && uiState.currentEpisode != null
+                    val hasSubtitleControl = uiState.subtitleTracks.isNotEmpty() || uiState.addonSubtitles.isNotEmpty()
+                    val hasAudioControl = uiState.audioTracks.isNotEmpty()
                     if (hasSubtitleControl) {
                         ControlButton(
                             icon = Icons.Default.ClosedCaption,
@@ -3299,34 +3303,49 @@ private fun PlayerControlsProgressBarHost(
     if (showChapterTitle) {
         ChapterTitle(chapters = chapters, positionMs = playbackTimeline.currentPosition)
     }
-    ProgressBar(
-        chapters = chapters,
-        currentPosition = playbackTimeline.currentPosition,
-        duration = playbackTimeline.duration,
-        onSeekPreview = { delta ->
-            viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(delta))
-        },
-        onSeekCommit = {
-            viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
-        },
-        focusRequester = focusRequester,
-        upFocusRequester = upFocusRequester,
-        downFocusRequester = downFocusRequester,
-        onUpKey = onUpKey,
-        onFocused = onFocused,
-        onClick = onClick,
-        bufferedPosition = playbackTimeline.bufferedPosition
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = formatTime(playbackTimeline.currentPosition),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color.White,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
+        ProgressBar(
+            chapters = chapters,
+            currentPosition = playbackTimeline.currentPosition,
+            duration = playbackTimeline.duration,
+            onSeekPreview = { delta ->
+                viewModel.onEvent(PlayerEvent.OnPreviewSeekBy(delta))
+            },
+            onSeekCommit = {
+                viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
+            },
+            focusRequester = focusRequester,
+            upFocusRequester = upFocusRequester,
+            downFocusRequester = downFocusRequester,
+            onUpKey = onUpKey,
+            onFocused = onFocused,
+            onClick = onClick,
+            bufferedPosition = playbackTimeline.bufferedPosition,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
+        Text(
+            text = formatTime((playbackTimeline.duration - playbackTimeline.currentPosition).coerceAtLeast(0L)),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color.White,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
 private fun PlayerControlsTimeTextHost(viewModel: PlayerViewModel) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
-    val timeText = if (playbackTimeline.isLive) {
-        stringResource(R.string.player_live_watched, formatTime(playbackTimeline.watchedDurationMs))
-    } else {
-        "${formatTime(playbackTimeline.currentPosition)} / ${formatTime(playbackTimeline.duration)}"
-    }
+    // VOD shows elapsed and remaining beside the bar; only live keeps a text here.
+    if (!playbackTimeline.isLive) return
+    val timeText = stringResource(R.string.player_live_watched, formatTime(playbackTimeline.watchedDurationMs))
 
     Text(
         text = timeText,
@@ -3387,7 +3406,8 @@ private fun ControlButton(
     enabled: Boolean = true,
     onDownKey: (() -> Unit)? = null,
     onFocused: (() -> Unit)? = null,
-    contentColor: Color = Color.White
+    contentColor: Color = Color.White,
+    size: Dp = NuvioTheme.spacing.xxxl
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -3395,7 +3415,7 @@ private fun ControlButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .size(NuvioTheme.spacing.xxxl)
+            .size(size)
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier
@@ -3433,10 +3453,13 @@ private fun ControlButton(
                 if (it.isFocused) onFocused?.invoke()
             },
         colors = IconButtonDefaults.colors(
-            containerColor = Color.Transparent,
-            focusedContainerColor = Color.White,
+            containerColor = Color(0x59101018),
+            focusedContainerColor = NuvioTheme.colors.Secondary,
             contentColor = contentColor,
-            focusedContentColor = Color.Black
+            focusedContentColor = NuvioTheme.colors.OnSecondary
+        ),
+        border = IconButtonDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape = CircleShape)
         ),
         shape = IconButtonDefaults.shape(shape = CircleShape)
     ) {
@@ -3471,7 +3494,8 @@ private fun ProgressBar(
     /** Position (ms) up to which content is buffered. Pass 0 to skip the overlay. */
     bufferedPosition: Long = 0L,
     /** Each chapter after the first gets a mark where it starts. */
-    chapters: List<PlayerChapter> = emptyList()
+    chapters: List<PlayerChapter> = emptyList(),
+    modifier: Modifier = Modifier.fillMaxWidth()
 ) {
     val accentBrush = NuvioTheme.palette.accentBrush()
     val seekBarLabel = stringResource(R.string.cd_seek_bar)
@@ -3496,9 +3520,22 @@ private fun ProgressBar(
     var isFocused by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .height(NuvioTheme.spacing.md)
+            .drawWithContent {
+                drawContent()
+                // The knob: a small dot at rest, larger with a soft halo while the bar has focus.
+                if (duration > 0) {
+                    val x = size.width * animatedProgress
+                    val cy = size.height / 2f
+                    if (isFocused) {
+                        drawCircle(Color.White.copy(alpha = 0.28f), radius = 13.dp.toPx(), center = Offset(x, cy))
+                        drawCircle(Color.White, radius = 8.dp.toPx(), center = Offset(x, cy))
+                    } else {
+                        drawCircle(Color.White, radius = 5.dp.toPx(), center = Offset(x, cy))
+                    }
+                }
+            }
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier

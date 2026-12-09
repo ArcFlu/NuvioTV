@@ -3622,4 +3622,5 @@
         <item quantity="one">%d clip</item>
         <item quantity="other">%d clips</item>
     </plurals>
+    <string name="player_paused_label">Paused</string>
 </resources>
