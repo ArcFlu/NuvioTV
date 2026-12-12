@@ -85,6 +85,8 @@ import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.util.toAbsoluteAlignment
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
 import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -956,21 +958,47 @@ private fun RightStreamSection(
                     .padding(NuvioTheme.spacing.lg)
             ) {
                 resumeText?.let { text ->
-                    Box(
+                    // Focusable so D-pad Up from the chips reaches it; OK plays the top stream (resumes).
+                    val pillShape = RoundedCornerShape(20.dp)
+                    val topStream = streams.firstOrNull()
+                    Surface(
+                        onClick = { topStream?.let(onStreamSelected) },
+                        enabled = topStream != null && sharedStream == null,
                         modifier = Modifier
                             .padding(bottom = NuvioTheme.spacing.sm)
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(NuvioTheme.colors.BackgroundCard)
-                            .border(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border, RoundedCornerShape(20.dp))
-                            .padding(horizontal = NuvioTheme.spacing.lg),
-                        contentAlignment = Alignment.Center
+                            .height(36.dp),
+                        shape = ClickableSurfaceDefaults.shape(shape = pillShape),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = NuvioTheme.colors.BackgroundCard,
+                            focusedContainerColor = NuvioTheme.colors.Secondary,
+                            contentColor = NuvioTheme.colors.TextPrimary,
+                            focusedContentColor = NuvioTheme.colors.OnSecondary,
+                            disabledContainerColor = NuvioTheme.colors.BackgroundCard,
+                            disabledContentColor = NuvioTheme.colors.TextPrimary
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(
+                                BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border),
+                                shape = pillShape
+                            ),
+                            focusedBorder = Border(
+                                BorderStroke(2.dp, NuvioTheme.colors.FocusRing),
+                                shape = pillShape
+                            )
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)
                     ) {
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = NuvioTheme.colors.TextPrimary
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = NuvioTheme.spacing.lg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
                     }
                 }
 
