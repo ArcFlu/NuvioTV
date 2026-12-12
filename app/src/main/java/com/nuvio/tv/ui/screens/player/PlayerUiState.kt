@@ -213,6 +213,8 @@ data class PlayerUiState(
     val parentalGuideHasShown: Boolean = false,
     // Skip intro
     val activeSkipInterval: SkipInterval? = null,
+    /** Every intro/recap/outro interval known for this stream, for marks on the seek bar. */
+    val skipIntervals: List<SkipInterval> = emptyList(),
     val activeSkipTargetsPostCredits: Boolean = false,
     val skipIntervalDismissed: Boolean = false,
     // Next episode card

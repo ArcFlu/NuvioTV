@@ -573,7 +573,13 @@ class PlayerRuntimeController(
     internal var pendingBackgroundCrashRecovery: Boolean = false
     internal var backgroundCrashSavedPositionMs: Long = 0L
 
-    internal var skipIntervals: List<SkipInterval> = emptyList()
+    internal var skipIntervals: List<SkipInterval>
+        get() = _uiState.value.skipIntervals
+        set(value) {
+            _uiState.update { state ->
+                if (state.skipIntervals == value) state else state.copy(skipIntervals = value)
+            }
+        }
     internal var chapterSkipIntervals: List<SkipInterval> = emptyList()
     internal var apiSkipIntervals: List<SkipInterval> = emptyList()
     internal var skipDetectionChapters: List<PlayerChapter> = emptyList()
@@ -705,6 +711,7 @@ class PlayerRuntimeController(
     internal val subtitleDelayUs = AtomicLong(0L)
     // Offset for embedded subtitles from the stream's audio source; never persisted.
     internal val streamSubtitleDelayUs = AtomicLong(0L)
+    internal val seekThumbnails = SeekThumbnailProvider(scope)
     internal var pendingPreviewSeekPosition: Long?
         get() = _uiState.value.pendingPreviewSeekPosition
         set(value) {
@@ -908,6 +915,7 @@ class PlayerRuntimeController(
     }
 
     fun onCleared() {
+        seekThumbnails.release()
         playerSession.close()
         stopServerPlayback()
         cancelStreamFallback()

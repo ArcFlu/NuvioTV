@@ -1763,6 +1763,7 @@ fun PlayerRuntimeController.onEvent(
                 .coerceAtLeast(0L)
                 .coerceAtMost(maxDuration)
             pendingPreviewSeekPosition = target
+            seekThumbnails.request(target, currentStreamUrl, currentHeaders)
             updatePlaybackTimeline(currentPosition = target)
             if (_uiState.value.showControls) {
                 showControlsTemporarily()

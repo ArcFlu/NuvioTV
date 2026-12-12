@@ -155,3 +155,7 @@
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# Seek-bar picture library (JNI): the native side looks these up by name
+-keep class com.nuvio.tv.ui.screens.player.SeekThumbNative { *; }
+-keep class com.nuvio.tv.ui.screens.player.SeekRangeReader { *; }
