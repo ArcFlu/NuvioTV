@@ -3048,22 +3048,6 @@ private fun PlayerControlsOverlay(
                         (uiState.postPlayMode as? PostPlayMode.AutoPlay)?.let {
                             !it.searching && it.countdownSec == null
                         } != false
-                    val moreDialogRtl = isRtlLayout()
-                    AnimatedVisibility(
-                        visible = uiState.showMoreDialog,
-                        enter = slideInHorizontally(
-                            animationSpec = tween(NuvioMotion.tokens.durations.fast),
-                            initialOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
-                        ) + fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
-                        exit = slideOutHorizontally(
-                            animationSpec = tween(160),
-                            targetOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
-                        ) + fadeOut(animationSpec = tween(160))
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
                     if (showNextEpisodeButton) {
                         ControlButton(
                             icon = Icons.Default.SkipNext,
@@ -3102,29 +3086,6 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (uiState.chapters.isNotEmpty() && !isLivePlayback) {
-                        ControlButton(
-                            icon = Icons.AutoMirrored.Filled.Toc,
-                            contentDescription = stringResource(R.string.player_chapters),
-                            onClick = onShowChaptersPanel,
-                            upFocusRequester = progressBarUpFocusRequester,
-                            downFocusRequester = buttonsDownTarget,
-                            onDownKey = onHideControls,
-                            onFocused = onResetHideTimer
-                        )
-                    }
-
-                    ControlButton(
-                        icon = Icons.Default.SwapHoriz,
-                        iconPainter = customSourcePainter,
-                        contentDescription = stringResource(R.string.cd_sources),
-                        onClick = onShowSourcesPanel,
-                        upFocusRequester = progressBarUpFocusRequester,
-                        downFocusRequester = buttonsDownTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
-
                     // In the main row: a disc's extras are easy to miss behind the more-actions button.
                     if (uiState.discTitles.size > 1 && uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
                         ControlButton(
@@ -3137,6 +3098,46 @@ private fun PlayerControlsOverlay(
                             onFocused = onResetHideTimer
                         )
                     }
+
+
+                    ControlButton(
+                        icon = Icons.Default.MoreHoriz,
+                        contentDescription = if (uiState.showMoreDialog) stringResource(R.string.cd_close_more_actions) else stringResource(R.string.cd_more_actions),
+                        onClick = onToggleMoreActions,
+                        focusRequester = playPauseFocusRequester,
+                        upFocusRequester = progressBarUpFocusRequester,
+                        downFocusRequester = buttonsDownTarget,
+                        onDownKey = onHideControls,
+                        onFocused = onResetHideTimer
+                    )
+
+                    val moreDialogRtl = isRtlLayout()
+                    AnimatedVisibility(
+                        visible = uiState.showMoreDialog,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(NuvioMotion.tokens.durations.fast),
+                            initialOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
+                        ) + fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(160),
+                            targetOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
+                        ) + fadeOut(animationSpec = tween(160))
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                    ControlButton(
+                        icon = Icons.Default.SwapHoriz,
+                        iconPainter = customSourcePainter,
+                        contentDescription = stringResource(R.string.cd_sources),
+                        onClick = onShowSourcesPanel,
+                        upFocusRequester = progressBarUpFocusRequester,
+                        downFocusRequester = buttonsDownTarget,
+                        onDownKey = onHideControls,
+                        onFocused = onResetHideTimer
+                    )
+
 
                     if (hasEpisodeContext) {
                         ControlButton(
@@ -3151,16 +3152,15 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (onShowPartyPanel != null) {
+                    if (uiState.chapters.isNotEmpty() && !isLivePlayback) {
                         ControlButton(
-                            icon = Icons.Rounded.Groups,
-                            contentDescription = stringResource(R.string.party_title),
-                            onClick = onShowPartyPanel,
+                            icon = Icons.AutoMirrored.Filled.Toc,
+                            contentDescription = stringResource(R.string.player_chapters),
+                            onClick = onShowChaptersPanel,
                             upFocusRequester = progressBarUpFocusRequester,
                             downFocusRequester = buttonsDownTarget,
                             onDownKey = onHideControls,
-                            onFocused = onResetHideTimer,
-                            contentColor = if (partyActive) NuvioTheme.colors.Secondary else Color.White
+                            onFocused = onResetHideTimer
                         )
                     }
 
@@ -3232,19 +3232,22 @@ private fun PlayerControlsOverlay(
                                     onFocused = onResetHideTimer
                                 )
                             }
-                        }
+
+                    if (onShowPartyPanel != null) {
+                        ControlButton(
+                            icon = Icons.Rounded.Groups,
+                            contentDescription = stringResource(R.string.party_title),
+                            onClick = onShowPartyPanel,
+                            upFocusRequester = progressBarUpFocusRequester,
+                            downFocusRequester = buttonsDownTarget,
+                            onDownKey = onHideControls,
+                            onFocused = onResetHideTimer,
+                            contentColor = if (partyActive) NuvioTheme.colors.Secondary else Color.White
+                        )
                     }
 
-                    ControlButton(
-                        icon = Icons.Default.MoreHoriz,
-                        contentDescription = if (uiState.showMoreDialog) stringResource(R.string.cd_close_more_actions) else stringResource(R.string.cd_more_actions),
-                        onClick = onToggleMoreActions,
-                        focusRequester = playPauseFocusRequester,
-                        upFocusRequester = progressBarUpFocusRequester,
-                        downFocusRequester = buttonsDownTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
+                        }
+                    }
                 }
 
                 // Right side - Time display only
@@ -3277,7 +3280,8 @@ private fun PlayerControlsOverlay(
                             chapters = uiState.chapters,
                             showChapterTitle = uiState.showChapterTitle,
                             focusRequester = progressBarFocusRequester,
-                            upFocusRequester = playPauseFocusRequester,
+                            // Up from the bar reaches the skip intro button first when it is showing.
+                            upFocusRequester = progressBarUpFocusRequester ?: playPauseFocusRequester,
                             onDownKey = onHideControls,
                             onFocused = onResetHideTimer,
                             onClick = onPlayPause,
