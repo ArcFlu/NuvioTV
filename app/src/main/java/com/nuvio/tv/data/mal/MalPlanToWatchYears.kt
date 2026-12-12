@@ -133,6 +133,7 @@ class MalPlanToWatchSource internal constructor(
 
     private val _dates = MutableStateFlow<MalPlanToWatchDates?>(null)
     private var loadedFor: String? = null
+    private var lastFailureMs = 0L
 
     internal val dates: StateFlow<MalPlanToWatchDates?> = _dates.asStateFlow()
 
@@ -144,13 +145,18 @@ class MalPlanToWatchSource internal constructor(
             return false
         }
         if (loadedFor == user) return false
+        if (System.currentTimeMillis() - lastFailureMs < RETRY_AFTER_FAILURE_MS) return false
         loadedFor = user
         val entries = runCatching { fetchEntries(user) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                Log.d(LOG_TAG, "public list fetch threw ${it::class.simpleName}: ${it.message?.take(120)}")
+            }
             .getOrNull()
         Log.d(LOG_TAG, "public Plan To Watch list: ${entries?.size ?: "unavailable"} entries")
         if (entries == null) {
             loadedFor = null
+            lastFailureMs = System.currentTimeMillis()
             return false
         }
         _dates.value = MalPlanToWatchDates(entries)
@@ -158,6 +164,8 @@ class MalPlanToWatchSource internal constructor(
     }
 
     companion object {
+        private const val RETRY_AFTER_FAILURE_MS = 60_000L
+
         /** A source that never has dates, for callers without a MAL account. */
         val NONE = MalPlanToWatchSource({ null }, { null })
     }
@@ -165,7 +173,7 @@ class MalPlanToWatchSource internal constructor(
 
 private const val LOG_TAG = "MalPlanToWatch"
 
-private val publicListJson = Json { ignoreUnknownKeys = true }
+private val publicListJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
 /** The public Plan To Watch list (status 6) of [username]; null when it cannot be read. */
 internal suspend fun fetchPublicPlanToWatch(http: MalHttp, username: String): List<MalPublicListEntry>? {
@@ -181,9 +189,12 @@ internal suspend fun fetchPublicPlanToWatch(http: MalHttp, username: String): Li
             Log.d(LOG_TAG, "public list request failed: HTTP ${response.status}")
             return null
         }
-        val page = runCatching {
+        val page = try {
             publicListJson.decodeFromString<List<MalPublicListEntry>>(response.body)
-        }.getOrNull() ?: return null
+        } catch (error: kotlinx.serialization.SerializationException) {
+            Log.d(LOG_TAG, "public list not decodable (${error.message?.take(120)}): ${response.body.take(120)}")
+            return null
+        }
         entries += page
         if (page.size < 300) break
         offset += page.size
