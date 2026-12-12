@@ -1500,6 +1500,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                         )
                         _uiState.update { it.copy(isPlaying = isPlaying) }
                         if (isPlaying) {
+                            seekThumbnails.warmAfterSteadyPlay(
+                                currentStreamUrl,
+                                currentHeaders,
+                                durationMs = { currentPlaybackDurationMs() },
+                                positionMs = { currentPlaybackPositionMs() ?: 0L }
+                            )
+                        }
+                        if (isPlaying) {
                             userPausedManually = false
                             cancelPauseOverlay()
                             startProgressUpdates()
