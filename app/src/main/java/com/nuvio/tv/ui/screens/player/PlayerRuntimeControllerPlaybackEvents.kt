@@ -23,6 +23,7 @@ import com.nuvio.tv.data.repository.PlaybackIssueErrorInput
 import com.nuvio.tv.data.repository.PlaybackIssuePlaybackSettingsInput
 import com.nuvio.tv.data.repository.PlaybackIssueReportInput
 import com.nuvio.tv.data.repository.SkipInterval
+import com.nuvio.tv.domain.model.toLibraryEntryInput
 import com.nuvio.tv.domain.model.WatchProgress
 import java.io.IOException
 import kotlinx.coroutines.delay
@@ -1059,6 +1060,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
                 )
                 runCatching { tvRecommendationManager.updateSingleWatchNextProgram(normalizedProgress) }
             }
+            libraryRepository.saveFromPlayback(normalizedProgress.toLibraryEntryInput(), profileId)
         } catch (error: IOException) {
             Log.w(PlayerRuntimeController.TAG, "Watch progress could not be saved", error)
         }

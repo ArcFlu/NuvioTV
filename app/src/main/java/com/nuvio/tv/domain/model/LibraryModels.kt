@@ -130,3 +130,13 @@ data class LibraryEntryInput(
     val genres: List<String> = emptyList(),
     val addonBaseUrl: String? = null
 )
+
+fun WatchProgress.toLibraryEntryInput(): LibraryEntryInput = LibraryEntryInput(
+    itemId = contentId,
+    itemType = contentType,
+    title = name,
+    imdbId = contentId.takeIf { it.startsWith("tt") },
+    poster = poster,
+    background = backdrop,
+    logo = logo
+)

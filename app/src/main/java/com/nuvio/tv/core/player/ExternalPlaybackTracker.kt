@@ -21,6 +21,8 @@ import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.util.parseRuntimeMinutes
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
 import com.nuvio.tv.data.local.PlayerSettings
+import com.nuvio.tv.domain.model.toLibraryEntryInput
+import com.nuvio.tv.domain.repository.LibraryRepository
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.repository.MetaRepository
@@ -198,6 +200,7 @@ internal fun resolveExternalNextEpisodeSnapshot(
 class ExternalPlaybackTracker @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val watchProgressRepository: WatchProgressRepository,
+    private val libraryRepository: LibraryRepository,
     private val trackingScrobbleCoordinator: TrackingScrobbleCoordinator,
     private val addonEventDispatcher: AddonEventDispatcher,
     private val metaRepository: MetaRepository,
@@ -1537,6 +1540,10 @@ class ExternalPlaybackTracker @Inject constructor(
                 "progressPct=${progress.progressPercentage}, isInProgress=${progress.isInProgress()}")
             try {
                 watchProgressRepository.saveProgress(progress, metadata.profileId)
+                // Opening the player and backing straight out is not playback.
+                if (positionMs >= 1_000L || explicitPercent != null) {
+                    libraryRepository.saveFromPlayback(progress.toLibraryEntryInput(), metadata.profileId)
+                }
             } catch (error: IOException) {
                 Log.w(TAG, "Watch progress could not be saved", error)
             }

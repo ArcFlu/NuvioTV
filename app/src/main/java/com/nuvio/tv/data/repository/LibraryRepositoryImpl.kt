@@ -239,6 +239,17 @@ class LibraryRepositoryImpl @Inject constructor(
         return TrackingMembershipApplyResult()
     }
 
+    override suspend fun saveFromPlayback(item: LibraryEntryInput, profileId: Int) {
+        if (item.itemId.isBlank() || item.isServerItem || item.itemType.equals("cloud", ignoreCase = true)) return
+        if (sourceMode.first().providerId != null) return
+        if (libraryPreferences.containsItem(item.itemId, item.itemType, profileId)) return
+        withAddonLibraryEvent(item) {
+            libraryPreferences.addItem(item = item.toSavedLibraryItem(), profileId = profileId)
+            triggerRemoteSync(profileId)
+            TrackingMembershipApplyResult()
+        }
+    }
+
     override suspend fun getMembershipSnapshot(item: LibraryEntryInput): ListMembershipSnapshot {
         val profileId = profileManager.activeProfileId.value
         val inLocal = libraryPreferences.containsItem(

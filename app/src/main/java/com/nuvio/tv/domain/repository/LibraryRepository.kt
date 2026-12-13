@@ -25,6 +25,9 @@ interface LibraryRepository {
         item: LibraryEntryInput,
         confirmedRemovalProviders: Set<TrackingProviderId> = emptySet()
     ): TrackingMembershipApplyResult
+    /** Keeps whatever is being played in the local library. Tracking provider lists are never written. */
+    suspend fun saveFromPlayback(item: LibraryEntryInput, profileId: Int)
+
     suspend fun getMembershipSnapshot(item: LibraryEntryInput): ListMembershipSnapshot
     suspend fun applyMembershipChanges(
         item: LibraryEntryInput,

@@ -21,6 +21,7 @@ import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.domain.model.ListMembershipSnapshot
 import com.nuvio.tv.domain.repository.MetaRepository
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -193,16 +194,72 @@ class LibraryRepositoryTrackingTest {
         assertEquals(listOf(TrackingRefreshIntent.USER_INITIATED), providers.last().refreshIntents)
     }
 
+    @Test
+    fun `playback adds an unsaved title once`() = runTest {
+        var saved = false
+        val preferences = mockk<LibraryPreferences>(relaxed = true) {
+            coEvery { containsItem("tt1", "series", 1) } answers { saved }
+            coEvery { addItem(any(), 1) } answers { saved = true }
+        }
+        val repository = repository(MutableStateFlow(LibrarySourceMode.LOCAL), connectedProviders(), preferences)
+
+        repeat(3) { repository.saveFromPlayback(playbackItem(), profileId = 1) }
+
+        coVerify(exactly = 1) { preferences.addItem(any(), 1) }
+    }
+
+    @Test
+    fun `playback leaves an already saved title alone`() = runTest {
+        val preferences = mockk<LibraryPreferences>(relaxed = true) {
+            coEvery { containsItem(any(), any(), any()) } returns true
+        }
+        val repository = repository(MutableStateFlow(LibrarySourceMode.LOCAL), connectedProviders(), preferences)
+
+        repository.saveFromPlayback(playbackItem(), profileId = 1)
+
+        coVerify(exactly = 0) { preferences.addItem(any(), any()) }
+    }
+
+    @Test
+    fun `playback never adds when a tracking provider is the library source`() = runTest {
+        val preferences = mockk<LibraryPreferences>(relaxed = true)
+        val trakt = FakeLibraryProvider(TrackingProviderId.TRAKT, tab("trakt:watchlist", TrackingProviderId.TRAKT))
+        val repository = repository(MutableStateFlow(LibrarySourceMode.TRAKT), setOf(trakt), preferences)
+
+        repository.saveFromPlayback(playbackItem(), profileId = 1)
+
+        coVerify(exactly = 0) { preferences.addItem(any(), any()) }
+        assertEquals(0, trakt.applyCalls)
+    }
+
+    @Test
+    fun `playback skips media server and cloud items`() = runTest {
+        val preferences = mockk<LibraryPreferences>(relaxed = true)
+        val repository = repository(MutableStateFlow(LibrarySourceMode.LOCAL), connectedProviders(), preferences)
+
+        repository.saveFromPlayback(playbackItem(id = "srv1:server:item"), profileId = 1)
+        repository.saveFromPlayback(playbackItem(type = "cloud"), profileId = 1)
+
+        coVerify(exactly = 0) { preferences.addItem(any(), any()) }
+    }
+
+    private fun connectedProviders(): Set<TrackingLibraryProvider> =
+        setOf(FakeLibraryProvider(TrackingProviderId.TRAKT, tab("trakt:watchlist", TrackingProviderId.TRAKT)))
+
+    private fun playbackItem(id: String = "tt1", type: String = "series") =
+        LibraryEntryInput(itemId = id, itemType = type, title = "Show")
+
     private fun repository(
         sourceMode: MutableStateFlow<LibrarySourceMode>,
-        providers: Set<TrackingLibraryProvider>
+        providers: Set<TrackingLibraryProvider>,
+        libraryPreferences: LibraryPreferences = mockk(relaxed = true)
     ): LibraryRepositoryImpl {
         val settings = mockk<TraktSettingsDataStore>(relaxed = true) {
             every { librarySourceMode } returns sourceMode
         }
         return LibraryRepositoryImpl(
             appContext = mockk<Context>(relaxed = true),
-            libraryPreferences = mockk<LibraryPreferences>(relaxed = true),
+            libraryPreferences = libraryPreferences,
             traktSettingsDataStore = settings,
             librarySyncService = mockk<LibrarySyncService>(relaxed = true),
             authManager = mockk<AuthManager>(relaxed = true),
