@@ -1306,7 +1306,7 @@ internal fun SettingsTogglePill(
     val knobColor = if (zen && checked) {
         NuvioTheme.colors.OnSecondary.copy(alpha = alpha)
     } else {
-        Color.White.copy(alpha = alpha)
+        NuvioTheme.colors.TextPrimary.copy(alpha = alpha)
     }
     Box(
         modifier = Modifier

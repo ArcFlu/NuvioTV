@@ -145,14 +145,14 @@ class NuvioColorScheme(
     val Success = NuvioPrimitives.success
     val Info = NuvioPrimitives.info
     val Watched = NuvioPrimitives.success
-    val Unwatched = NuvioPrimitives.neutral600
+    val Unwatched = palette.textTertiary
     val Cached = NuvioPrimitives.blue300
     val Torrent = NuvioPrimitives.torrent
     val Premium = NuvioPrimitives.premium
 
-    val Border = NuvioPrimitives.neutral750
+    val Border = palette.divider
     val BorderFocused = FocusRing
-    val BorderMuted = NuvioPrimitives.neutral750.copy(alpha = 0.58f)
+    val BorderMuted = palette.divider.copy(alpha = 0.58f)
 
     val Scrim = NuvioPrimitives.black.copy(alpha = 0.62f)
     val ImageScrim = NuvioPrimitives.black.copy(alpha = 0.58f)

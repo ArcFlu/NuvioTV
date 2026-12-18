@@ -138,7 +138,7 @@ private fun ProfileBackgroundItem(
         label = "profileBackgroundBorder"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (isSelected || isFocused) Color.White else NuvioTheme.colors.TextSecondary,
+        targetValue = if (isSelected || isFocused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
         animationSpec = tween(120),
         label = "profileBackgroundLabel"
     )
