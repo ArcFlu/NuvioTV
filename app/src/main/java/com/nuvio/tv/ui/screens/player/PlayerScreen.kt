@@ -113,6 +113,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
@@ -141,8 +142,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -214,6 +213,9 @@ private const val PLAYER_CONTROLS_SCRIM_MAX_ALPHA = 0.35f
 private const val PLAYER_SEEK_TRACK_ALPHA = 0.28f
 private const val PLAYER_SEEK_TRACK_FOCUSED_ALPHA = 0.36f
 private const val PLAYER_TEXT_SHADOW_ALPHA = 0.4f
+private const val PLAYER_LABEL_SHADOW_ALPHA = 0.6f
+private const val PLAYER_LABEL_PILL_ALPHA = 0.25f
+private const val PLAYER_ICON_BACKDROP_ALPHA = 0.28f
 private val PLAYER_TEXT_SHADOW_BLUR = 2.dp
 private val PLAYER_CONTROLS_TEXT_SHADOW = Shadow(
     color = Color.Black.copy(alpha = PLAYER_TEXT_SHADOW_ALPHA),
@@ -3623,7 +3625,6 @@ private fun ControlButton(
     var isFocused by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val labelGapPx = with(density) { 14.dp.roundToPx() }
-    val labelSlidePx = with(density) { 4.dp.roundToPx() }
     // One short tween drives scale, alpha and glow; it is read in graphicsLayer/drawBehind, so a focus move does not recompose the row.
     val focusAnim by animateFloatAsState(
         targetValue = if (isFocused) 1f else 0f,
@@ -3640,7 +3641,6 @@ private fun ControlButton(
             labelVisible = false
         }
     }
-    val screenMarginPx = with(density) { 32.dp.roundToPx() }
     val glowColor = NuvioTheme.colors.Secondary
     // The Box is the Popup's anchor, so the label is centred on this button and sits a fixed gap above it.
     Box(
@@ -3653,6 +3653,14 @@ private fun ControlButton(
                 alpha = 0.7f + 0.3f * focusAnim
             }
             .drawBehind {
+                if (focusAnim < 1f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.Black.copy(alpha = PLAYER_ICON_BACKDROP_ALPHA * (1f - focusAnim)), Color.Transparent),
+                            radius = this.size.minDimension * 0.7f
+                        )
+                    )
+                }
                 if (focusAnim > 0f) {
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -3665,36 +3673,37 @@ private fun ControlButton(
         contentAlignment = Alignment.Center
     ) {
     if (labelVisible) {
-        Popup(
-            popupPositionProvider = remember(labelGapPx, screenMarginPx) {
-                object : PopupPositionProvider {
-                    override fun calculatePosition(
-                        anchorBounds: IntRect,
-                        windowSize: IntSize,
-                        layoutDirection: LayoutDirection,
-                        popupContentSize: IntSize
-                    ) = IntOffset(
-                        x = (anchorBounds.center.x - popupContentSize.width / 2)
-                            .coerceIn(screenMarginPx, (windowSize.width - popupContentSize.width - screenMarginPx).coerceAtLeast(screenMarginPx)),
-                        y = anchorBounds.top - popupContentSize.height - labelGapPx
+        // Plain in-tree overlay (no Popup window, which was created and destroyed on every focus move):
+        // zero-size layout, so no layout shift; placed centered above the button.
+        val labelSlide = with(density) { 4.dp.roundToPx() }
+        val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
+        Box(
+            modifier = Modifier.layout { measurable, _ ->
+                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints())
+                layout(0, 0) {
+                    placeable.place(
+                        x = (size.roundToPx() - placeable.width) / 2,
+                        y = -placeable.height - labelGapPx
                     )
                 }
             }
         ) {
-            val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
             AnimatedVisibility(
                 visibleState = visibleState,
-                enter = fadeIn(tween(80)) + slideInVertically(tween(80)) { labelSlidePx },
+                enter = fadeIn(tween(80)) + slideInVertically(tween(80)) { labelSlide },
                 exit = ExitTransition.None
             ) {
                 Text(
                     text = label,
                     style = NuvioTheme.textStyles.metadata.copy(
-                        shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 4f)
+                        shadow = Shadow(Color.Black.copy(alpha = PLAYER_LABEL_SHADOW_ALPHA), Offset(0f, 1f), 6f)
                     ),
                     color = Color.White,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = PLAYER_LABEL_PILL_ALPHA), RoundedCornerShape(50))
+                        .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xxs)
                 )
             }
         }
