@@ -1509,10 +1509,13 @@ internal fun PlayerRuntimeController.scheduleProgressSyncAfterSeek() {
     }
 }
 
+/** Was 3000 ms; long enough to read the control labels after a key press. */
+internal const val PLAYER_CONTROLS_AUTO_HIDE_MS = 5_000L
+
 fun PlayerRuntimeController.scheduleHideControls() {
     hideControlsJob?.cancel()
     hideControlsJob = scope.launch {
-        delay(3000)
+        delay(PLAYER_CONTROLS_AUTO_HIDE_MS)
         if (_uiState.value.isPlaying && !_uiState.value.showAudioOverlay &&
             !_uiState.value.showSubtitleOverlay && !_uiState.value.showSubtitleStylePanel &&
             !_uiState.value.showSpeedDialog && !_uiState.value.showMoreDialog &&
