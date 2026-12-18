@@ -4,6 +4,14 @@ import com.nuvio.tv.data.repository.SkipInterval
 
 internal const val SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = 5_000
 
+internal const val SKIP_BUTTON_SECONDS_DEFAULT = 5
+internal val SKIP_BUTTON_SECONDS_OPTIONS = listOf(5, 10, 15)
+
+/** Stored value -> an allowed one: missing means the default, anything else snaps to the nearest option. */
+internal fun normalizeSkipButtonSeconds(raw: Int?): Int =
+    if (raw == null) SKIP_BUTTON_SECONDS_DEFAULT
+    else SKIP_BUTTON_SECONDS_OPTIONS.minByOrNull { kotlin.math.abs(it - raw) } ?: SKIP_BUTTON_SECONDS_DEFAULT
+
 internal fun findActiveSkipInterval(
     intervals: List<SkipInterval>,
     positionMs: Long,
