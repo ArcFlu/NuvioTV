@@ -26,6 +26,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -134,6 +136,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -1488,6 +1491,7 @@ fun PlayerScreen(
             dismissed = uiState.skipIntervalDismissed,
             targetsPostCredits = uiState.activeSkipTargetsPostCredits,
             controlsVisible = uiState.showControls,
+            autoHideTimeoutMs = uiState.skipIntroButtonSeconds * 1000,
             // Autoplay next-episode card owns focus; subtitle menu must keep D-pad focus (#2874).
             suppressFocus = (uiState.postPlayMode is PostPlayMode.AutoPlay &&
                 postPlayRecommendationState.recommendation == null) || !skipIntroCanFocus,
@@ -3167,6 +3171,7 @@ private fun PlayerControlsOverlay(
                         ControlButton(
                             icon = Icons.Default.SkipNext,
                             contentDescription = stringResource(R.string.next_episode_label),
+                            label = stringResource(R.string.player_label_next_episode),
                             onClick = onPlayNextEpisode,
                             upFocusRequester = progressBarUpFocusRequester,
                             downFocusRequester = buttonsDownTarget,
@@ -3193,6 +3198,7 @@ private fun PlayerControlsOverlay(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             iconPainter = customAudioPainter,
                             contentDescription = stringResource(R.string.cd_audio_tracks),
+                            label = stringResource(R.string.player_label_audio),
                             onClick = onShowAudioDialog,
                             upFocusRequester = progressBarUpFocusRequester,
                             downFocusRequester = buttonsDownTarget,
@@ -3266,6 +3272,7 @@ private fun PlayerControlsOverlay(
                             ControlButton(
                                 icon = Icons.Default.Speed,
                                 contentDescription = stringResource(R.string.cd_playback_speed),
+                                label = stringResource(R.string.player_label_speed),
                                 onClick = {
                                     onShowSpeedDialog()
                                 },
@@ -3554,8 +3561,32 @@ private fun ControlButton(
     onFocused: (() -> Unit)? = null,
     contentColor: Color = Color.White,
     size: Dp = NuvioTheme.spacing.xxxl,
-    downFocusRequester: FocusRequester? = null
+    downFocusRequester: FocusRequester? = null,
+    label: String = contentDescription
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+    val labelGapPx = with(LocalDensity.current) { (size + NuvioTheme.spacing.xs).roundToPx() }
+    if (isFocused) {
+        // Popup: no layout shift, not clipped by the row, not focusable so it never touches D-pad focus.
+        Popup(
+            alignment = Alignment.TopCenter,
+            offset = IntOffset(0, -labelGapPx)
+        ) {
+            val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(visibleState = visibleState, enter = fadeIn(tween(120)), exit = ExitTransition.None) {
+                Text(
+                    text = label,
+                    style = NuvioTheme.textStyles.metadata,
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(NuvioTheme.colors.Surface, RoundedCornerShape(50))
+                        .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xxs)
+                )
+            }
+        }
+    }
+
     IconButton(
         onClick = onClick,
         onLongClick = onLongClick,
