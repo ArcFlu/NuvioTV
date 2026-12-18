@@ -159,3 +159,11 @@
 # Seek-bar picture library (JNI): the native side looks these up by name
 -keep class com.nuvio.tv.ui.screens.player.SeekThumbNative { *; }
 -keep class com.nuvio.tv.ui.screens.player.SeekRangeReader { *; }
+
+# ── App model fields (Gson / reflection) ──────────────────────────────────────
+# Many app classes outside the packages kept above are stored or exchanged as JSON through Gson, which
+# matches fields by name. Without this R8 renames them (for example CalendarTarget.contentId -> a) and
+# stored data deserializes with null fields. Names only: classes can still be shrunk and merged.
+-keepclassmembernames class com.nuvio.tv.** {
+    <fields>;
+}
