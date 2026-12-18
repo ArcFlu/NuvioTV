@@ -188,7 +188,7 @@ class SkipIntroVisibilityRulesTest {
 
     @Test
     fun `auto-hide remaining duration halves at mid progress`() {
-        assertEquals(5_000, skipIntroAutoHideRemainingMs(progress = 0.5f))
+        assertEquals(SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS / 2, skipIntroAutoHideRemainingMs(progress = 0.5f))
     }
 
     @Test
