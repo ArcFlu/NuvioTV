@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
@@ -91,7 +92,11 @@ fun NuvioTheme(
             onSurface = colorScheme.TextPrimary,
             onSurfaceVariant = colorScheme.TextSecondary,
             error = colorScheme.Error
-        )
+        ).let { scheme ->
+            // Focused buttons/cards fill with onSurface and put inverseOnSurface on top. On the light themes
+            // onSurface is dark, so the default dark inverseOnSurface made focused labels unreadable.
+            if (colorScheme.Background.luminance() > 0.5f) scheme.copy(inverseOnSurface = colorScheme.Background) else scheme
+        }
     }
 
     val extendedColors = androidx.compose.runtime.remember(colorScheme) {
