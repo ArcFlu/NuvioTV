@@ -94,7 +94,8 @@ internal fun PlaybackSkipSegmentsSection(
         value = stringResource(R.string.playback_skip_button_seconds, settings.skipIntroButtonSeconds),
         enabled = internalPlayer && settings.skipIntroEnabled,
         onClick = {
-            val next = when (settings.skipIntroButtonSeconds) { 5 -> 10; 10 -> 15; else -> 5 }
+            val options = com.nuvio.tv.ui.screens.player.SKIP_BUTTON_SECONDS_OPTIONS
+            val next = options[(options.indexOf(settings.skipIntroButtonSeconds) + 1) % options.size]
             onUpdate { setSkipIntroButtonSeconds(next) }
         }
     )

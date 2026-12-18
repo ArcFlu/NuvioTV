@@ -97,12 +97,12 @@ object ThemeColors {
     )
 
     val Muji = ThemeColorPalette(
-        secondary = Color(0xFF8FA68A),
-        secondaryVariant = Color(0xFFC08F73),
-        onSecondary = Color(0xFF3A3834),
-        onSecondaryVariant = Color(0xFFFFFFFF),
-        focusRing = Color(0xFF8FA68A),
-        focusBackground = Color(0xFFDDD6C6),
+        secondary = Color(0xFF7F0019),
+        secondaryVariant = Color(0xFFB79F7F),
+        onSecondary = Color(0xFFF4F0E8),
+        onSecondaryVariant = Color(0xFF3A3834),
+        focusRing = Color(0xFF7F0019),
+        focusBackground = Color(0xFFE6D8D2),
         background = Color(0xFFF4F0E8),
         backgroundElevated = Color(0xFFEEE9DE),
         backgroundCard = Color(0xFFEAE4D8),
@@ -125,7 +125,7 @@ object ThemeColors {
         secondaryVariant = Color(0xFFA67C52),
         onSecondary = Color(0xFF1F3A22),
         onSecondaryVariant = Color(0xFFFFFFFF),
-        focusRing = Color(0xFF8CCBEB),
+        focusRing = Color(0xFF2F7FAF),
         focusBackground = Color(0xFFE6EDC8),
         background = Color(0xFFFBF4DC),
         backgroundElevated = Color(0xFFF7EED1),
