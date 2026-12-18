@@ -1693,7 +1693,7 @@ private fun MessageOverlay(
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White
+                        color = NuvioTheme.colors.TextPrimary
                     )
                 }
             }

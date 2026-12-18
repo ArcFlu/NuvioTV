@@ -61,8 +61,10 @@ internal const val PatreonMembershipUrl = "https://www.patreon.com/settings/memb
 
 private val MembershipCardColor = Color(0xFF07080B)
 private val MembershipPrimaryText = Color(0xFFF6F7F9)
-private val MembershipSecondaryText = Color.White.copy(alpha = 0.65f)
-private val MembershipTertiaryText = Color.White.copy(alpha = 0.52f)
+private val MembershipSecondaryText: Color
+    @Composable get() = NuvioTheme.colors.TextPrimary.copy(alpha = 0.65f)
+private val MembershipTertiaryText: Color
+    @Composable get() = NuvioTheme.colors.TextPrimary.copy(alpha = 0.52f)
 
 @Composable
 internal fun SupporterMembershipPanel(
@@ -102,7 +104,7 @@ internal fun SupporterMembershipPanel(
             .fillMaxSize()
             .clip(RoundedCornerShape(28.dp))
             .background(MembershipCardColor)
-            .border(NuvioTheme.spacing.hairline, Color.White.copy(alpha = 0.1f), RoundedCornerShape(28.dp))
+            .border(NuvioTheme.spacing.hairline, NuvioTheme.colors.TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(28.dp))
             .padding(horizontal = 28.dp, vertical = NuvioTheme.spacing.xxl)
     ) {
         MembershipPanelFront(

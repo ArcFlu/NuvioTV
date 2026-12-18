@@ -458,7 +458,7 @@ internal fun ConnectedTrackingAccountDialog(
         width = 720.dp,
         suppressFirstKeyUp = false,
         containerBrush = brand.cardBrush(),
-        containerBorderColor = Color.White.copy(alpha = 0.2f),
+        containerBorderColor = NuvioTheme.colors.TextPrimary.copy(alpha = 0.2f),
         containerBorderWidth = 0.5.dp,
         containerCornerRadius = 24.dp,
         contentPadding = 20.dp,
@@ -509,19 +509,19 @@ internal fun ConnectedTrackingAccountContent(
         Text(
             text = connectedLabel,
             style = MaterialTheme.typography.bodyLarge,
-            color = Color.White,
+            color = NuvioTheme.colors.TextPrimary,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = connectedDescription,
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.76f)
+            color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.76f)
         )
         if (!tokenRefreshText.isNullOrBlank()) {
             Text(
                 text = tokenRefreshText,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.6f)
+                color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.6f)
             )
         }
     }
@@ -596,7 +596,7 @@ private fun SimklSyncInfoContent(
     Text(
         text = stringResource(R.string.simkl_sync_info_title),
         style = MaterialTheme.typography.titleLarge,
-        color = Color.White,
+        color = NuvioTheme.colors.TextPrimary,
         fontWeight = FontWeight.SemiBold
     )
     Text(
@@ -605,22 +605,22 @@ private fun SimklSyncInfoContent(
             SIMKL_AUTOMATIC_REFRESH_INTERVAL_MINUTES
         ),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.78f)
+        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.78f)
     )
     Text(
         text = stringResource(R.string.simkl_sync_info_activity),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.78f)
+        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.78f)
     )
     Text(
         text = stringResource(R.string.simkl_sync_info_manual),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.78f)
+        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.78f)
     )
     Text(
         text = stringResource(R.string.simkl_sync_info_library_statuses),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.78f)
+        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.78f)
     )
     if (browserError) {
         TrackingBrandMessage(
@@ -659,7 +659,7 @@ private fun TrackingConnectedWordmark(
     if (brand == TrackingDialogBrand.MDBLIST) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(painter = logo, contentDescription = null, modifier = Modifier.size(40.dp))
-            Text(stringResource(R.string.mdblist_name), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.mdblist_name), color = NuvioTheme.colors.TextPrimary, style = MaterialTheme.typography.headlineSmall)
         }
         return
     }
@@ -699,7 +699,7 @@ private fun TrackingBrandPrimaryButton(
             contentColor = TrackingBrandButtonContent,
             focusedContentColor = TrackingBrandButtonContent,
             disabledContainerColor = Color.White.copy(alpha = 0.34f),
-            disabledContentColor = Color.White.copy(alpha = 0.7f)
+            disabledContentColor = NuvioTheme.colors.TextPrimary.copy(alpha = 0.7f)
         ),
         scale = ButtonDefaults.scale(focusedScale = 1.02f),
         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
@@ -747,10 +747,10 @@ private fun TrackingBrandFooterButton(
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
             focusedContainerColor = Color.White.copy(alpha = 0.18f),
-            contentColor = Color.White.copy(alpha = 0.84f),
-            focusedContentColor = Color.White,
+            contentColor = NuvioTheme.colors.TextPrimary.copy(alpha = 0.84f),
+            focusedContentColor = NuvioTheme.colors.TextPrimary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = Color.White.copy(alpha = 0.38f)
+            disabledContentColor = NuvioTheme.colors.TextPrimary.copy(alpha = 0.38f)
         ),
         scale = ButtonDefaults.scale(focusedScale = 1.02f),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
@@ -782,7 +782,7 @@ private fun TrackingBrandMessage(
                 if (isError) {
                     TrackingBrandError.copy(alpha = 0.14f)
                 } else {
-                    Color.White.copy(alpha = 0.1f)
+                    NuvioTheme.colors.TextPrimary.copy(alpha = 0.1f)
                 }
             )
     ) {
@@ -793,7 +793,7 @@ private fun TrackingBrandMessage(
             color = if (isError) {
                 TrackingBrandError
             } else {
-                Color.White.copy(alpha = 0.82f)
+                NuvioTheme.colors.TextPrimary.copy(alpha = 0.82f)
             }
         )
     }
@@ -870,20 +870,20 @@ private fun TraktConnectedStatsStrip(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.08f))
+            .background(NuvioTheme.colors.TextPrimary.copy(alpha = 0.08f))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
         Text(
             text = stringResource(R.string.trakt_cached_label),
             style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.6f)
+            color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.6f)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(NuvioTheme.spacing.hairline)
-                .background(Color.White.copy(alpha = 0.18f))
+                .background(NuvioTheme.colors.TextPrimary.copy(alpha = 0.18f))
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -897,14 +897,14 @@ private fun TraktConnectedStatsStrip(
                     Text(
                         text = value,
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = NuvioTheme.colors.TextPrimary,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
                     Text(
                         text = labels[index],
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.76f),
+                        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.76f),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -913,7 +913,7 @@ private fun TraktConnectedStatsStrip(
                         modifier = Modifier
                             .width(NuvioTheme.spacing.hairline)
                             .height(44.dp)
-                            .background(Color.White.copy(alpha = 0.18f))
+                            .background(NuvioTheme.colors.TextPrimary.copy(alpha = 0.18f))
                     )
                 }
             }
