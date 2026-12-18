@@ -3178,6 +3178,19 @@ private fun PlayerControlsOverlay(
                         (uiState.postPlayMode as? PostPlayMode.AutoPlay)?.let {
                             !it.searching && it.countdownSec == null
                         } != false
+                    val visibleControls = playerControlSpecs(
+                        PlayerControlFlags(
+                            nextEpisode = showNextEpisodeButton,
+                            subtitles = hasSubtitleControl,
+                            audio = hasAudioControl,
+                            chapters = uiState.chapters.isNotEmpty() && !isLivePlayback,
+                            discTitles = uiState.discTitles.size > 1 && uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER,
+                            episodes = hasEpisodeContext,
+                            party = onShowPartyPanel != null,
+                            externalPlayer = onOpenInExternalPlayer != null,
+                            issueReports = uiState.playbackIssueReportsEnabled
+                        )
+                    ).map { it.id }.toSet()
                     val moreDialogRtl = isRtlLayout()
                     AnimatedVisibility(
                         visible = true,
@@ -3195,7 +3208,7 @@ private fun PlayerControlsOverlay(
                             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                    if (showNextEpisodeButton) {
+                    if (PlayerControlId.NEXT_EPISODE in visibleControls) {
                         ControlButton(
                             icon = Icons.Default.SkipNext,
                             contentDescription = stringResource(R.string.next_episode_label),
@@ -3208,7 +3221,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (hasSubtitleControl) {
+                    if (PlayerControlId.SUBTITLES in visibleControls) {
                         ControlButton(
                             icon = Icons.Default.ClosedCaption,
                             iconPainter = customSubtitlePainter,
@@ -3221,7 +3234,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (hasAudioControl) {
+                    if (PlayerControlId.AUDIO in visibleControls) {
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             iconPainter = customAudioPainter,
@@ -3235,7 +3248,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (uiState.chapters.isNotEmpty() && !isLivePlayback) {
+                    if (PlayerControlId.CHAPTERS in visibleControls) {
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.Toc,
                             contentDescription = stringResource(R.string.player_chapters),
@@ -3247,6 +3260,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
+                    if (PlayerControlId.SOURCES in visibleControls) {
                     ControlButton(
                         icon = Icons.Default.SwapHoriz,
                         iconPainter = customSourcePainter,
@@ -3257,9 +3271,10 @@ private fun PlayerControlsOverlay(
                         onDownKey = onHideControls,
                         onFocused = onResetHideTimer
                     )
+                    }
 
                     // In the main row: a disc's extras are easy to miss behind the more-actions button.
-                    if (uiState.discTitles.size > 1 && uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
+                    if (PlayerControlId.DISC_TITLES in visibleControls) {
                         ControlButton(
                             icon = Icons.Default.Album,
                             contentDescription = stringResource(R.string.player_disc_titles),
@@ -3271,7 +3286,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (hasEpisodeContext) {
+                    if (PlayerControlId.EPISODES in visibleControls) {
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.List,
                             iconPainter = customEpisodesPainter,
@@ -3284,7 +3299,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
-                    if (onShowPartyPanel != null) {
+                    if (PlayerControlId.PARTY in visibleControls && onShowPartyPanel != null) {
                         ControlButton(
                             icon = Icons.Rounded.Groups,
                             contentDescription = stringResource(R.string.party_title),
@@ -3297,6 +3312,7 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
+                            if (PlayerControlId.SPEED in visibleControls) {
                             ControlButton(
                                 icon = Icons.Default.Speed,
                                 contentDescription = stringResource(R.string.cd_playback_speed),
@@ -3309,6 +3325,8 @@ private fun PlayerControlsOverlay(
                                 onDownKey = onHideControls,
                                 onFocused = onResetHideTimer
                             )
+                            }
+                            if (PlayerControlId.ASPECT in visibleControls) {
                             ControlButton(
                                 icon = Icons.Default.AspectRatio,
                                 iconPainter = customAspectPainter,
@@ -3321,6 +3339,8 @@ private fun PlayerControlsOverlay(
                                 onDownKey = onHideControls,
                                 onFocused = onResetHideTimer
                             )
+                            }
+                            if (PlayerControlId.SWAP_ENGINE in visibleControls) {
                             ControlButton(
                                 icon = Icons.Default.SwapHoriz,
                                 contentDescription = stringResource(R.string.cd_switch_player_engine),
@@ -3330,7 +3350,8 @@ private fun PlayerControlsOverlay(
                                 onDownKey = onHideControls,
                                 onFocused = onResetHideTimer
                             )
-                            onOpenInExternalPlayer?.let { openInExternalPlayer ->
+                            }
+                            onOpenInExternalPlayer?.takeIf { PlayerControlId.EXTERNAL_PLAYER in visibleControls }?.let { openInExternalPlayer ->
                                 ControlButton(
                                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                                     contentDescription = stringResource(R.string.cd_open_external_player),
@@ -3341,6 +3362,7 @@ private fun PlayerControlsOverlay(
                                     onFocused = onResetHideTimer
                                 )
                             }
+                            if (PlayerControlId.INFO in visibleControls) {
                             ControlButton(
                                 icon = Icons.Default.Info,
                                 contentDescription = stringResource(R.string.cd_stream_info),
@@ -3353,7 +3375,8 @@ private fun PlayerControlsOverlay(
                                 onDownKey = onHideControls,
                                 onFocused = onResetHideTimer
                             )
-                            if (uiState.playbackIssueReportsEnabled) {
+                            }
+                            if (PlayerControlId.REPORT in visibleControls) {
                                 ReportControlButton(
                                     reportId = uiState.playbackIssueReportId,
                                     showReportId = reportCodeVisible,
