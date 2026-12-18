@@ -299,7 +299,7 @@ private fun ProfileSyncRow(profile: ProfileSyncStats) {
         ) {
             Text(
                 text = profile.profileName.firstGraphemeOrNull()?.uppercase() ?: "?",
-                color = Color.White,
+                color = NuvioTheme.colors.TextPrimary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
