@@ -94,6 +94,30 @@ fun EssentialPlaybackSettingsContent(
                         },
                         enabled = settings != null
                     )
+                    SettingsActionRow(
+                        title = stringResource(R.string.next_episode_countdown),
+                        subtitle = stringResource(R.string.next_episode_countdown_sub),
+                        value = stringResource(R.string.playback_skip_button_seconds, settings?.nextEpisodeCountdownSeconds ?: 10),
+                        enabled = settings?.streamAutoPlayNextEpisodeEnabled == true,
+                        onClick = {
+                            val current = settings ?: return@SettingsActionRow
+                            val options = com.nuvio.tv.ui.screens.player.NEXT_EPISODE_COUNTDOWN_OPTIONS
+                            val next = options[(options.indexOf(current.nextEpisodeCountdownSeconds) + 1) % options.size]
+                            coroutineScope.launch { viewModel.setNextEpisodeCountdownSeconds(next) }
+                        }
+                    )
+                    SettingsActionRow(
+                        title = stringResource(R.string.playback_skip_button_time),
+                        subtitle = stringResource(R.string.playback_skip_button_time_sub),
+                        value = stringResource(R.string.playback_skip_button_seconds, settings?.skipIntroButtonSeconds ?: 5),
+                        enabled = settings != null,
+                        onClick = {
+                            val current = settings ?: return@SettingsActionRow
+                            val options = com.nuvio.tv.ui.screens.player.SKIP_BUTTON_SECONDS_OPTIONS
+                            val next = options[(options.indexOf(current.skipIntroButtonSeconds) + 1) % options.size]
+                            coroutineScope.launch { viewModel.setSkipIntroButtonSeconds(next) }
+                        }
+                    )
                     SettingsToggleRow(
                         title = stringResource(R.string.autoplay_post_play_recommendations),
                         subtitle = stringResource(R.string.autoplay_post_play_recommendations_sub),

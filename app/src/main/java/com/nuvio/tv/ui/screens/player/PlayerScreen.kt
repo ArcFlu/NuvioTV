@@ -1274,6 +1274,15 @@ fun PlayerScreen(
                     seekClearancePx = seekClearancePx
                 )
                 var subtitleLiftPx by remember { mutableFloatStateOf(0f) }
+                // Diagnostics for the subtitle-over-controls bug: adb logcat -s NuvioSubLift
+                LaunchedEffect(playerControlsVisible, subtitleControlsClearancePx, effectiveControlsClearancePx, targetSubtitleLiftPx, subtitleLiftPx, previewConfiguredSubtitlePosition) {
+                    android.util.Log.d(
+                        "NuvioSubLift",
+                        "engine=${uiState.internalPlayerEngine} controlsVisible=$playerControlsVisible measured=$controlsClearanceMeasured " +
+                            "reportedClearance=$subtitleControlsClearancePx effective=$effectiveControlsClearancePx " +
+                            "target=$targetSubtitleLiftPx applied=$subtitleLiftPx preview=$previewConfiguredSubtitlePosition"
+                    )
+                }
                 var pendingDropCueVersion by remember { mutableStateOf<Long?>(null) }
                 var subtitleDropTimedOut by remember { mutableStateOf(false) }
                 var controlsHideAnimationFinished by remember { mutableStateOf(false) }
