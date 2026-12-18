@@ -228,7 +228,17 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("release")
             isDebuggable = parseBooleanProperty(providers.gradleProperty("debuggable").orNull)
-            isMinifyEnabled = false
+            // Opt-in R8 for the sideloaded build: -PminifyDebug=true. The default stays unminified.
+            // An unminified build carries about 110 MB of dex, which slows startup and Compose frames.
+            val minifyDebug = parseBooleanProperty(providers.gradleProperty("minifyDebug").orNull)
+            isMinifyEnabled = minifyDebug
+            isShrinkResources = minifyDebug
+            if (minifyDebug) {
+                proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro"
+                )
+            }
 
             buildConfigField("boolean", "IS_DEBUG_BUILD", "true")
             buildConfigField("String", "SENTRY_ENVIRONMENT", buildConfigString("debug"))
