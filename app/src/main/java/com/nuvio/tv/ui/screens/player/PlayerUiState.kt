@@ -42,6 +42,9 @@ sealed interface PostPlayMode {
         val searching: Boolean = false,
         val sourceName: String? = null,
         val countdownSec: Int? = null,
+        /** Seconds until auto-advance ("Next episode in N"), null when not counting down. */
+        val nextInSec: Int? = null,
+        val nextInFraction: Float = 0f,
     ) : PostPlayMode
 
     data class StillWatching(

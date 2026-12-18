@@ -626,6 +626,9 @@ class PlayerRuntimeController(
     internal var streamAutoPlayFallbackStartupTimeoutSeconds: Int =
         PlayerSettings.DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
     internal var streamAutoPlayNextEpisodeEnabledSetting: Boolean = false
+    internal var nextEpisodeCountdownSecondsSetting: Int = NEXT_EPISODE_COUNTDOWN_DEFAULT_SEC
+    internal var skipButtonSecondsSetting: Int = SKIP_BUTTON_SECONDS_DEFAULT
+    internal var nextEpisodeCardShownAtMs: Long = 0L
     internal var streamAutoPlayPreferBingeGroupForNextEpisodeSetting: Boolean = false
     internal var streamAutoPlayTimeoutSecondsSetting: Int = 10
     internal var preloadNextEpisodeSourcesSetting: Boolean = false

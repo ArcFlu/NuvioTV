@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusRequester.Companion.Cancel
 import androidx.compose.ui.focus.focusProperties
@@ -210,6 +211,7 @@ private fun AutoPlayBody(
                 mode.searching -> stringResource(R.string.next_episode_finding_source)
                 !mode.sourceName.isNullOrBlank() && mode.countdownSec != null ->
                     stringResource(R.string.next_episode_playing_via, mode.sourceName, mode.countdownSec)
+                mode.nextInSec != null -> stringResource(R.string.next_episode_in_countdown, mode.nextInSec)
                 else -> null
             }
             if (statusText != null) {
@@ -226,6 +228,15 @@ private fun AutoPlayBody(
                     BorderStroke(NuvioTheme.spacing.hairline, Color.White.copy(alpha = 0.2f)),
                     CircleShape,
                 )
+                // Countdown fill: the pill fills left to right as the next episode gets closer.
+                .drawBehind {
+                    if (mode.nextInFraction > 0f) {
+                        drawRect(
+                            color = Color.White.copy(alpha = 0.22f),
+                            size = androidx.compose.ui.geometry.Size(size.width * mode.nextInFraction, size.height)
+                        )
+                    }
+                }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

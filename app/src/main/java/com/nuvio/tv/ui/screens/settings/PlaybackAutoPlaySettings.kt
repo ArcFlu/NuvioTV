@@ -242,6 +242,17 @@ internal fun PlaybackUpNextSection(
         checked = settings.streamAutoPlayNextEpisodeEnabled,
         onToggle = { onUpdate { setStreamAutoPlayNextEpisodeEnabled(!settings.streamAutoPlayNextEpisodeEnabled) } }
     )
+    SettingsActionRow(
+        title = stringResource(R.string.next_episode_countdown),
+        subtitle = stringResource(R.string.next_episode_countdown_sub),
+        value = stringResource(R.string.playback_skip_button_seconds, settings.nextEpisodeCountdownSeconds),
+        enabled = settings.streamAutoPlayNextEpisodeEnabled,
+        onClick = {
+            val options = com.nuvio.tv.ui.screens.player.NEXT_EPISODE_COUNTDOWN_OPTIONS
+            val next = options[(options.indexOf(settings.nextEpisodeCountdownSeconds) + 1) % options.size]
+            onUpdate { setNextEpisodeCountdownSeconds(next) }
+        }
+    )
 
     if (settings.streamAutoPlayNextEpisodeEnabled && settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL) {
         SettingsToggleRow(

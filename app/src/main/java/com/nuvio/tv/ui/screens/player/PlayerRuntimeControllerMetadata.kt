@@ -385,9 +385,37 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         }
         return
     }
-    if (state.postPlayMode != null || state.postPlayDismissedForCurrentEpisode) return
-
     val effectiveDuration = effectiveDurationEarly
+    val nowMs = android.os.SystemClock.elapsedRealtime()
+
+    // Card already up: keep the countdown in step with playback (pause holds it, seeking back resets it).
+    val activeAutoPlay = state.postPlayMode as? PostPlayMode.AutoPlay
+    if (activeAutoPlay != null && !state.postPlayDismissedForCurrentEpisode) {
+        val d = NextEpisodeCountdown.decide(
+            positionMs = positionMs, durationMs = effectiveDuration, skipIntervals = skipIntervals,
+            hasNext = state.nextEpisode.hasAired, autoplayEnabled = streamAutoPlayNextEpisodeEnabledSetting,
+            dismissed = false, countdownSec = nextEpisodeCountdownSecondsSetting,
+            skipButtonSec = skipButtonSecondsSetting, visibleForMs = nowMs - nextEpisodeCardShownAtMs
+        )
+        val handoffActive = nextEpisodeAutoPlayJob?.isActive == true
+        if (!d.show) {
+            // Sought back before the card window: take the card (and any started hand-off) away.
+            nextEpisodeAutoPlayJob?.cancel()
+            nextEpisodeAutoPlayJob = null
+            nextEpisodeCardShownAtMs = 0L
+            _uiState.update { it.copy(postPlayMode = null) }
+        } else if (streamAutoPlayNextEpisodeEnabledSetting && !handoffActive && d.startHandoff) {
+            playNextEpisode()
+        } else if (!handoffActive && (activeAutoPlay.nextInSec != d.remainingSec)) {
+            _uiState.update {
+                (it.postPlayMode as? PostPlayMode.AutoPlay)?.let { m ->
+                    it.copy(postPlayMode = m.copy(nextInSec = d.remainingSec, nextInFraction = d.fraction))
+                } ?: it
+            }
+        }
+        return
+    }
+    if (state.postPlayMode != null || state.postPlayDismissedForCurrentEpisode) return
 
     // Preload: start fetching sources for next episode before the button appears.
     if (preloadNextEpisodeSourcesSetting && !nextEpisodePreloadTriggered && state.nextEpisode != null) {
@@ -408,14 +436,13 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         }
     }
 
-    val shouldShow = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
-        positionMs = positionMs,
-        durationMs = effectiveDuration,
-        skipIntervals = skipIntervals,
-        thresholdMode = nextEpisodeThresholdModeSetting,
-        thresholdPercent = nextEpisodeThresholdPercentSetting,
-        thresholdMinutesBeforeEnd = nextEpisodeThresholdMinutesBeforeEndSetting
-    )
+    // Card appears when the credits end (or in the last ~35 s without outro data), never at the outro start.
+    val shouldShow = NextEpisodeCountdown.decide(
+        positionMs = positionMs, durationMs = effectiveDuration, skipIntervals = skipIntervals,
+        hasNext = state.nextEpisode.hasAired, autoplayEnabled = false, dismissed = false,
+        countdownSec = nextEpisodeCountdownSecondsSetting, skipButtonSec = skipButtonSecondsSetting,
+        visibleForMs = 0L
+    ).show
 
     if (!shouldShow) return
 
@@ -437,11 +464,10 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
             (ne.released.isNullOrBlank() && ne.available == false)
         if (isUnplayable) return
 
+        nextEpisodeCardShownAtMs = nowMs
+        // No instant auto-advance: the countdown (position driven) hands over to playNextEpisode() near its end.
         _uiState.update {
             it.copy(postPlayMode = PostPlayMode.AutoPlay(nextEpisode = state.nextEpisode))
-        }
-        if (streamAutoPlayNextEpisodeEnabledSetting) {
-            playNextEpisode()
         }
     }
 }
