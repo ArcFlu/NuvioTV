@@ -206,6 +206,19 @@ import kotlinx.coroutines.withContext
 
 private const val PLAYER_CONTROLS_FADE_DURATION_MS = 200
 
+// Control-bar transparency: a light, short bottom scrim and translucent tracks so the video shows through.
+private val PLAYER_CONTROLS_SCRIM_HEIGHT = 180.dp
+private const val PLAYER_CONTROLS_SCRIM_MAX_ALPHA = 0.35f
+private const val PLAYER_SEEK_TRACK_ALPHA = 0.28f
+private const val PLAYER_SEEK_TRACK_FOCUSED_ALPHA = 0.36f
+private const val PLAYER_TEXT_SHADOW_ALPHA = 0.4f
+private val PLAYER_TEXT_SHADOW_BLUR = 2.dp
+private val PLAYER_CONTROLS_TEXT_SHADOW = Shadow(
+    color = Color.Black.copy(alpha = PLAYER_TEXT_SHADOW_ALPHA),
+    offset = Offset(0f, 1f),
+    blurRadius = 4f
+)
+
 private fun PlayerUiState.returnFocusSeasonEpisode(completed: Boolean): Pair<Int?, Int?> {
     val next = nextEpisode?.takeIf {
         it.hasAired && !(it.released.isNullOrBlank() && it.available == false)
@@ -2926,14 +2939,13 @@ private fun PlayerControlsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
+                .height(PLAYER_CONTROLS_SCRIM_HEIGHT)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0f to Color.Transparent,
-                            0.5f to Color.Black.copy(alpha = 0.55f),
-                            1f to Color.Black.copy(alpha = 0.88f)
+                            1f to Color.Black.copy(alpha = PLAYER_CONTROLS_SCRIM_MAX_ALPHA)
                         )
                     )
                 )
@@ -2997,7 +3009,7 @@ private fun PlayerControlsOverlay(
                             Text(
                                 text = displayName,
                                 modifier = Modifier.reportRightEdge("name", titleRights),
-                                style = MaterialTheme.typography.headlineLarge,
+                                style = MaterialTheme.typography.headlineLarge.copy(shadow = PLAYER_CONTROLS_TEXT_SHADOW),
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -3022,7 +3034,7 @@ private fun PlayerControlsOverlay(
                             Text(
                                 text = episodeInfo,
                                 modifier = Modifier.reportRightEdge("episode", titleRights),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(shadow = PLAYER_CONTROLS_TEXT_SHADOW),
                                 color = Color.White.copy(alpha = 0.9f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -3402,14 +3414,14 @@ private fun PlayerControlsProgressBarHost(
     Row(modifier = Modifier.fillMaxWidth().padding(start = if (playPausePainter != null) NuvioTheme.spacing.xl + NuvioTheme.spacing.md else 0.dp)) {
         Text(
             text = formatTime(playbackTimeline.currentPosition),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", shadow = PLAYER_CONTROLS_TEXT_SHADOW),
             color = Color.White,
             maxLines = 1
         )
         Spacer(modifier = Modifier.weight(1f))
         Text(
             text = formatTime((playbackTimeline.duration - playbackTimeline.currentPosition).coerceAtLeast(0L)),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", shadow = PLAYER_CONTROLS_TEXT_SHADOW),
             color = Color.White,
             maxLines = 1
         )
@@ -3835,8 +3847,8 @@ private fun ProgressBar(
                 .height(barThickness)
                 .clip(RoundedCornerShape(3.dp))
                 .background(
-                    if (isFocused) Color.White.copy(alpha = 0.45f)
-                    else Color.White.copy(alpha = 0.3f)
+                    if (isFocused) Color.White.copy(alpha = PLAYER_SEEK_TRACK_FOCUSED_ALPHA)
+                    else Color.White.copy(alpha = PLAYER_SEEK_TRACK_ALPHA)
                 )
                 .playerProgressFill(
                     progress = { animatedProgress },
