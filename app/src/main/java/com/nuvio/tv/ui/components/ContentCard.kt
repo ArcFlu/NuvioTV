@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.rememberUpdatedState
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -183,13 +186,14 @@ fun ContentCard(
 
     // Only pay the animation cost on the card that is actually focused/expanding.
     // Unfocused cards snap directly to baseCardWidth — no animation state overhead.
-    val animatedCardWidth = when {
-        !effectiveExpandEnabled -> baseCardWidth
-        !isFocused && !isBackdropExpanded -> baseCardWidth
+    // The width is read in the layout phase (widthFromState), so the animation relayouts the card each
+    // frame instead of recomposing the whole ContentCard each frame.
+    val animatedCardWidthState: State<Dp> = when {
+        !effectiveExpandEnabled -> rememberUpdatedState(baseCardWidth)
+        !isFocused && !isBackdropExpanded -> rememberUpdatedState(baseCardWidth)
         else -> {
             val targetCardWidth = if (isBackdropExpanded) expandedCardWidth else baseCardWidth
-            val width by animateDpAsState(targetValue = targetCardWidth, label = "contentCardWidth")
-            width
+            animateDpAsState(targetValue = targetCardWidth, label = "contentCardWidth")
         }
     }
     val metaTokensContext = LocalContext.current
@@ -231,7 +235,7 @@ fun ContentCard(
     Column(
         horizontalAlignment = Alignment.Start,
         modifier = modifier
-            .width(animatedCardWidth)
+            .widthFromState { animatedCardWidthState.value }
             .recompositionHighlighter()
     ) {
         val context = LocalContext.current
@@ -766,4 +770,11 @@ private fun isSelectKey(keyCode: Int): Boolean {
     return keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
         keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
         keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
+}
+
+/** Like [Modifier.width], but the value is read while measuring so changes do not recompose the caller. */
+private fun Modifier.widthFromState(width: () -> Dp): Modifier = this.layout { measurable, constraints ->
+    val target = width().roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth)
+    val placeable = measurable.measure(constraints.copy(minWidth = target, maxWidth = target))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
