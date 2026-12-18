@@ -69,6 +69,7 @@ fun SkipIntroButton(
     interval: SkipInterval?,
     dismissed: Boolean,
     controlsVisible: Boolean,
+    autoHideTimeoutMs: Int = SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS,
     targetsPostCredits: Boolean = false,
     suppressFocus: Boolean = false,
     canFocus: Boolean = true,
@@ -116,12 +117,12 @@ fun SkipIntroButton(
         }
     }
 
-    // Auto-hide after 10 seconds — pause countdown while controls are visible
+    // Auto-hide after the configured time — pause countdown while controls are visible
     LaunchedEffect(shouldShow, autoHidden, controlsVisible) {
         if (shouldShow && !autoHidden && !controlsVisible) {
             withContext(FixedMotionDurationScale) {
                 progress.animateTo(1f, animationSpec = tween(
-                    durationMillis = skipIntroAutoHideRemainingMs(progress.value),
+                    durationMillis = skipIntroAutoHideRemainingMs(progress.value, autoHideTimeoutMs),
                     easing = LinearEasing
                 ))
             }

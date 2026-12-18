@@ -2,7 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.data.repository.SkipInterval
 
-internal const val SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = 20_000
+internal const val SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = 5_000
 
 internal fun findActiveSkipInterval(
     intervals: List<SkipInterval>,
