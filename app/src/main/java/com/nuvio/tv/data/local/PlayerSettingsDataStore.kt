@@ -1138,7 +1138,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 pauseOverlayEnabled = prefs[pauseOverlayEnabledKey] ?: true,
                 osdClockEnabled = prefs[osdClockEnabledKey] ?: true,
                 skipIntroEnabled = prefs[skipIntroEnabledKey] ?: true,
-                skipIntroButtonSeconds = (prefs[skipIntroButtonSecondsKey] ?: 5).takeIf { it in 5..15 } ?: 5,
+                skipIntroButtonSeconds = com.nuvio.tv.ui.screens.player.normalizeSkipButtonSeconds(prefs[skipIntroButtonSecondsKey]),
                 parentalGuideEnabled = prefs[parentalGuideEnabledKey] ?: true,
                 autoSkipSegmentTypes = prefs[autoSkipSegmentTypesKey]
                     ?.mapNotNull(AutoSkipSegmentType::fromStoredValue)
