@@ -362,6 +362,7 @@ data class PlayerSettings(
     val osdClockEnabled: Boolean = true,
     val skipIntroEnabled: Boolean = true,
     val skipIntroButtonSeconds: Int = 5,
+    val nextEpisodeCountdownSeconds: Int = 10,
     val parentalGuideEnabled: Boolean = true,
     val autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet(),
     // Dolby Vision settings (libdovi conversion). dv7HandlingMode == HDR10_BASE_LAYER
@@ -719,6 +720,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val osdClockEnabledKey = booleanPreferencesKey("osd_clock_enabled")
     private val skipIntroEnabledKey = booleanPreferencesKey("skip_intro_enabled")
     private val skipIntroButtonSecondsKey = intPreferencesKey("skip_intro_button_seconds")
+    private val nextEpisodeCountdownSecondsKey = intPreferencesKey("next_episode_countdown_seconds")
     private val parentalGuideEnabledKey = booleanPreferencesKey("parental_guide_enabled")
     private val autoSkipSegmentTypesKey = stringSetPreferencesKey("auto_skip_segment_types")
 
@@ -1139,6 +1141,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 osdClockEnabled = prefs[osdClockEnabledKey] ?: true,
                 skipIntroEnabled = prefs[skipIntroEnabledKey] ?: true,
                 skipIntroButtonSeconds = com.nuvio.tv.ui.screens.player.normalizeSkipButtonSeconds(prefs[skipIntroButtonSecondsKey]),
+                nextEpisodeCountdownSeconds = com.nuvio.tv.ui.screens.player.normalizeNextEpisodeCountdownSeconds(prefs[nextEpisodeCountdownSecondsKey]),
                 parentalGuideEnabled = prefs[parentalGuideEnabledKey] ?: true,
                 autoSkipSegmentTypes = prefs[autoSkipSegmentTypesKey]
                     ?.mapNotNull(AutoSkipSegmentType::fromStoredValue)
@@ -1495,6 +1498,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setOsdClockEnabled(enabled: Boolean) {
         store().edit { prefs ->
             prefs[osdClockEnabledKey] = enabled
+        }
+    }
+
+    suspend fun setNextEpisodeCountdownSeconds(seconds: Int) {
+        store().edit { prefs ->
+            prefs[nextEpisodeCountdownSecondsKey] = seconds
         }
     }
 
