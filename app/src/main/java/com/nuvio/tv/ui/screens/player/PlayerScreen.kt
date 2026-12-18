@@ -112,6 +112,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -3062,7 +3063,7 @@ private fun PlayerControlsOverlay(
                         } != false
                     val moreDialogRtl = isRtlLayout()
                     AnimatedVisibility(
-                        visible = uiState.showMoreDialog,
+                        visible = true,
                         enter = slideInHorizontally(
                             animationSpec = tween(NuvioMotion.tokens.durations.fast),
                             initialOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
@@ -3073,6 +3074,7 @@ private fun PlayerControlsOverlay(
                         ) + fadeOut(animationSpec = tween(160))
                     ) {
                         Row(
+                            modifier = Modifier.focusRequester(playPauseFocusRequester).focusGroup(),
                             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -3250,16 +3252,6 @@ private fun PlayerControlsOverlay(
                         }
                     }
 
-                    ControlButton(
-                        icon = Icons.Default.MoreHoriz,
-                        contentDescription = if (uiState.showMoreDialog) stringResource(R.string.cd_close_more_actions) else stringResource(R.string.cd_more_actions),
-                        onClick = onToggleMoreActions,
-                        focusRequester = playPauseFocusRequester,
-                        upFocusRequester = progressBarUpFocusRequester,
-                        downFocusRequester = buttonsDownTarget,
-                        onDownKey = onHideControls,
-                        onFocused = onResetHideTimer
-                    )
                 }
 
                 // Right side - Time display only
@@ -3361,13 +3353,6 @@ private fun PlayerControlsProgressBarHost(
             )
             Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
         }
-        Text(
-            text = formatTime(playbackTimeline.currentPosition),
-            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-            color = Color.White,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
         ProgressBar(
             chapters = chapters,
             currentPosition = playbackTimeline.currentPosition,
@@ -3387,12 +3372,21 @@ private fun PlayerControlsProgressBarHost(
             onClick = onClick,
             bufferedPosition = playbackTimeline.bufferedPosition,
             skipIntervals = previewUiState.skipIntervals,
-            modifier = Modifier.weight(1f).padding(horizontal = 24.dp).trackSeekBar(seekBarGeometry)
+            modifier = Modifier.weight(1f).trackSeekBar(seekBarGeometry)
         )
-        Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
+    }
+    // Times sit under the bar so the bar itself runs margin to margin, aligned with the icon row above.
+    Row(modifier = Modifier.fillMaxWidth().padding(start = if (playPausePainter != null) NuvioTheme.spacing.xl + NuvioTheme.spacing.md else 0.dp)) {
+        Text(
+            text = formatTime(playbackTimeline.currentPosition),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = Color.White,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.weight(1f))
         Text(
             text = formatTime((playbackTimeline.duration - playbackTimeline.currentPosition).coerceAtLeast(0L)),
-            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = Color.White,
             maxLines = 1
         )
@@ -3476,21 +3470,39 @@ private fun ControlButton(
     val density = LocalDensity.current
     val labelGapPx = with(density) { 14.dp.roundToPx() }
     val labelSlidePx = with(density) { 4.dp.roundToPx() }
-    val glowAlpha by animateFloatAsState(
+    // One short tween drives scale, alpha and glow; it is read in graphicsLayer/drawBehind, so a focus move does not recompose the row.
+    val focusAnim by animateFloatAsState(
         targetValue = if (isFocused) 1f else 0f,
-        animationSpec = tween(150),
-        label = "controlGlow"
+        animationSpec = tween(70),
+        label = "controlFocus"
     )
+    // Label shows only once focus has settled and hides at once on the next move.
+    var labelVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(isFocused) {
+        if (isFocused) {
+            delay(150)
+            labelVisible = true
+        } else {
+            labelVisible = false
+        }
+    }
+    val screenMarginPx = with(density) { 32.dp.roundToPx() }
     val glowColor = NuvioTheme.colors.Secondary
     // The Box is the Popup's anchor, so the label is centred on this button and sits a fixed gap above it.
     Box(
         modifier = Modifier
             .size(size)
+            .graphicsLayer {
+                val scale = 1f + 0.18f * focusAnim
+                scaleX = scale
+                scaleY = scale
+                alpha = 0.7f + 0.3f * focusAnim
+            }
             .drawBehind {
-                if (glowAlpha > 0f) {
+                if (focusAnim > 0f) {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(glowColor.copy(alpha = 0.34f * glowAlpha), Color.Transparent),
+                            colors = listOf(glowColor.copy(alpha = 0.34f * focusAnim), Color.Transparent),
                             radius = this.size.minDimension * 0.85f
                         )
                     )
@@ -3498,9 +3510,9 @@ private fun ControlButton(
             },
         contentAlignment = Alignment.Center
     ) {
-    if (isFocused) {
+    if (labelVisible) {
         Popup(
-            popupPositionProvider = remember(labelGapPx) {
+            popupPositionProvider = remember(labelGapPx, screenMarginPx) {
                 object : PopupPositionProvider {
                     override fun calculatePosition(
                         anchorBounds: IntRect,
@@ -3508,7 +3520,8 @@ private fun ControlButton(
                         layoutDirection: LayoutDirection,
                         popupContentSize: IntSize
                     ) = IntOffset(
-                        x = anchorBounds.center.x - popupContentSize.width / 2,
+                        x = (anchorBounds.center.x - popupContentSize.width / 2)
+                            .coerceIn(screenMarginPx, (windowSize.width - popupContentSize.width - screenMarginPx).coerceAtLeast(screenMarginPx)),
                         y = anchorBounds.top - popupContentSize.height - labelGapPx
                     )
                 }
@@ -3517,7 +3530,7 @@ private fun ControlButton(
             val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
             AnimatedVisibility(
                 visibleState = visibleState,
-                enter = fadeIn(tween(120)) + slideInVertically(tween(120)) { labelSlidePx },
+                enter = fadeIn(tween(80)) + slideInVertically(tween(80)) { labelSlidePx },
                 exit = ExitTransition.None
             ) {
                 Text(
@@ -3585,12 +3598,12 @@ private fun ControlButton(
             containerColor = Color.Transparent,
             focusedContainerColor = Color.Transparent,
             pressedContainerColor = NuvioTheme.colors.Secondary.copy(alpha = 0.2f),
-            contentColor = contentColor.copy(alpha = 0.7f),
+            contentColor = contentColor,
             focusedContentColor = contentColor,
             pressedContentColor = contentColor
         ),
         border = IconButtonDefaults.border(focusedBorder = Border.None, pressedBorder = Border.None),
-        scale = IconButtonDefaults.scale(focusedScale = 1.18f),
+        scale = IconButtonDefaults.scale(focusedScale = 1f),
         shape = IconButtonDefaults.shape(shape = CircleShape)
     ) {
         if (iconPainter != null) {
