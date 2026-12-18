@@ -1274,15 +1274,6 @@ fun PlayerScreen(
                     seekClearancePx = seekClearancePx
                 )
                 var subtitleLiftPx by remember { mutableFloatStateOf(0f) }
-                // Diagnostics for the subtitle-over-controls bug: adb logcat -s NuvioSubLift
-                LaunchedEffect(playerControlsVisible, subtitleControlsClearancePx, effectiveControlsClearancePx, targetSubtitleLiftPx, subtitleLiftPx, previewConfiguredSubtitlePosition) {
-                    android.util.Log.d(
-                        "NuvioSubLift",
-                        "engine=${uiState.internalPlayerEngine} controlsVisible=$playerControlsVisible measured=$controlsClearanceMeasured " +
-                            "reportedClearance=$subtitleControlsClearancePx effective=$effectiveControlsClearancePx " +
-                            "target=$targetSubtitleLiftPx applied=$subtitleLiftPx preview=$previewConfiguredSubtitlePosition"
-                    )
-                }
                 var pendingDropCueVersion by remember { mutableStateOf<Long?>(null) }
                 var subtitleDropTimedOut by remember { mutableStateOf(false) }
                 var controlsHideAnimationFinished by remember { mutableStateOf(false) }
@@ -2699,7 +2690,6 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
     // SubtitleView padding, so lift that overlay with a translation (layout does not reset it).
     findViewById<android.view.View>(R.id.libass_overlay_container_gl)?.animate()
         ?.translationY(-liftPx)?.setDuration(150)?.start()
-    android.util.Log.d("NuvioSubLift", "apply lift=$liftPx isAss=$isAss libassContainer=${findViewById<android.view.View>(R.id.libass_overlay_container_gl) != null} subViewH=${subtitleView?.height} subViewPadB=${subtitleView?.paddingBottom}")
     val subView = subtitleView
     if (subView == null) {
         // SubtitleView not yet available (no track selected yet). Don't set the
