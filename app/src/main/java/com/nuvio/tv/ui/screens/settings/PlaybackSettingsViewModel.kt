@@ -200,6 +200,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         deviceLocalPlayerPreferences.setReleaseDecoderOnBackground(enabled)
     }
 
+    suspend fun setSkipIntroButtonSeconds(seconds: Int) {
+        playerSettingsDataStore.setSkipIntroButtonSeconds(seconds)
+    }
+
     suspend fun setSkipIntroEnabled(enabled: Boolean) {
         playerSettingsDataStore.setSkipIntroEnabled(enabled)
     }
