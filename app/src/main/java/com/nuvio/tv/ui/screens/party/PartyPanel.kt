@@ -388,7 +388,7 @@ fun PartyStatusPill(
                             shadow = Shadow(color = Color.Black.copy(alpha = 0.8f), blurRadius = 12f),
                         ),
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        color = NuvioTheme.colors.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

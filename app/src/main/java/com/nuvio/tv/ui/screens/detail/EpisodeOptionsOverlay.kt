@@ -498,12 +498,12 @@ internal fun EpisodeOptionsOverlay(
                                 ImdbRatingSourceLabel(
                                     logoModifier = Modifier.size(30.dp),
                                     textStyle = MaterialTheme.typography.titleMedium,
-                                    textColor = Color.White.copy(alpha = 0.72f)
+                                    textColor = NuvioTheme.colors.TextPrimary.copy(alpha = 0.72f)
                                 )
                                 Text(
                                     text = rating,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White.copy(alpha = 0.72f)
+                                    color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.72f)
                                 )
                             }
                         }
@@ -513,7 +513,7 @@ internal fun EpisodeOptionsOverlay(
                         text = title,
                         modifier = Modifier.align(title.contentTextDirection().toAbsoluteAlignment()),
                         style = if (isNoneStyle) MaterialTheme.typography.displayLarge else titleStyle,
-                        color = Color.White,
+                        color = NuvioTheme.colors.TextPrimary,
                         maxLines = if (isNoneStyle) 3 else Int.MAX_VALUE,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -526,7 +526,7 @@ internal fun EpisodeOptionsOverlay(
                             } else {
                                 descriptionStyle
                             }).copy(textDirection = description.contentTextDirection()),
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.72f),
                             maxLines = if (isNoneStyle) 8 else Int.MAX_VALUE,
                             overflow = TextOverflow.Ellipsis
                         )

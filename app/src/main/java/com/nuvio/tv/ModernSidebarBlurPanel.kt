@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -109,7 +110,11 @@ internal fun ModernSidebarBlurPanel(
     val borderBase = colors.Border
     val isAmoledBlack = bgElevated == Color.Black
     val panelBackgroundBrush = remember(blurEnabled, isAmoledBlack, bgElevated, bgCard) {
-        val baseColor = if (isAmoledBlack) Color.Black else Color(0xFF161618)
+        val baseColor = when {
+            isAmoledBlack -> Color.Black
+            bgElevated.luminance() > 0.5f -> bgElevated
+            else -> Color(0xFF161618)
+        }
         val alpha = when {
             blurEnabled -> 0.65f
             isAmoledBlack -> 1f
@@ -244,7 +249,7 @@ private fun SidebarNavigationItem(
     val accentColor = palette.secondary
     val backgroundColorTarget = when {
         isFocused && selected -> accentColor.copy(alpha = 0.28f)
-        isFocused -> Color.White.copy(alpha = 0.12f)
+        isFocused -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.12f)
         selected -> accentColor.copy(alpha = 0.15f)
         else -> Color.Transparent
     }
@@ -387,7 +392,7 @@ private fun SidebarProfileItem(
     var isFocused by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
     val shape = RoundedCornerShape(NuvioRadii.tokens.full)
-    val backgroundColor = if (isFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent
+    val backgroundColor = if (isFocused) NuvioTheme.colors.TextPrimary.copy(alpha = 0.12f) else Color.Transparent
     Card(
         onClick = onClick,
         modifier = modifier
