@@ -2833,8 +2833,10 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
         setApplyEmbeddedStyles(!isAss)
 
         val applyPosition = {
-            val placement = subtitleBottomPlacement(height, subtitleStyle.verticalOffset, liftPx)
-            setPadding(paddingLeft, paddingTop, paddingRight, placement.paddingPx)
+            // Lift through the view's bottom padding: cues that carry their own line position ignore
+            // setBottomPaddingFraction, which left subtitles drawn over the controls.
+            val placement = subtitleBottomPlacement(height, subtitleStyle.verticalOffset, 0f)
+            setPadding(paddingLeft, paddingTop, paddingRight, maxOf(placement.paddingPx, liftPx.toInt()))
             setBottomPaddingFraction(placement.fraction)
         }
         if (height > 0) applyPosition() else post { applyPosition() }
