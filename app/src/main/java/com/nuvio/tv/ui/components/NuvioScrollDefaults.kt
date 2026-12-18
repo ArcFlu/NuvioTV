@@ -13,7 +13,7 @@ object NuvioScrollDefaults {
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override val scrollAnimationSpec: AnimationSpec<Float> = spring(
             dampingRatio = 0.95f,
-            stiffness = NuvioMotion.tokens.durations.fast.toFloat()
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
         )
 
         override fun calculateScrollDistance(
