@@ -110,6 +110,7 @@ internal fun effectiveSubtitleControlsClearancePx(
     progressBarClearancePx: Float,
     clearsTitle: Boolean
 ): Float {
-    if (!clearsTitle || progressBarClearancePx <= 0f) return fullClearancePx
-    return minOf(fullClearancePx, progressBarClearancePx)
+    // Subtitles clear the whole control block (title, icon row and bar), whether or not they sit beside the title:
+    // the shorter bar-only lift left them drawn over the icon row and the episode title.
+    return fullClearancePx
 }
