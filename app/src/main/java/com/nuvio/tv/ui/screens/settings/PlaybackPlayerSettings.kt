@@ -88,6 +88,16 @@ internal fun PlaybackSkipSegmentsSection(
         onToggle = { onUpdate { setSkipIntroEnabled(!settings.skipIntroEnabled) } },
         enabled = internalPlayer
     )
+    SettingsActionRow(
+        title = stringResource(R.string.playback_skip_button_time),
+        subtitle = stringResource(R.string.playback_skip_button_time_sub),
+        value = stringResource(R.string.playback_skip_button_seconds, settings.skipIntroButtonSeconds),
+        enabled = internalPlayer && settings.skipIntroEnabled,
+        onClick = {
+            val next = when (settings.skipIntroButtonSeconds) { 5 -> 10; 10 -> 15; else -> 5 }
+            onUpdate { setSkipIntroButtonSeconds(next) }
+        }
+    )
 
     SettingsSectionLabel(
         text = stringResource(R.string.playback_auto_skip_segments),
