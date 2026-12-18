@@ -32,10 +32,35 @@ val OpenSansFamily = FontFamily(
     Font(R.font.opensans_variable, FontWeight.Bold)
 )
 
+val FiraCodeFamily = FontFamily(
+    Font(R.font.fira_code_variable, FontWeight.Normal),
+    Font(R.font.fira_code_variable, FontWeight.Medium),
+    Font(R.font.fira_code_variable, FontWeight.SemiBold),
+    Font(R.font.fira_code_variable, FontWeight.Bold)
+)
+
+val HackFamily = FontFamily(
+    Font(R.font.hack_regular, FontWeight.Normal),
+    Font(R.font.hack_regular, FontWeight.Medium),
+    Font(R.font.hack_bold, FontWeight.SemiBold),
+    Font(R.font.hack_bold, FontWeight.Bold)
+)
+
+val InconsolataFamily = FontFamily(
+    Font(R.font.inconsolata_variable, FontWeight.Normal),
+    Font(R.font.inconsolata_variable, FontWeight.Medium),
+    Font(R.font.inconsolata_variable, FontWeight.SemiBold),
+    Font(R.font.inconsolata_variable, FontWeight.Bold)
+)
+
 fun getFontFamily(appFont: AppFont): FontFamily = when (appFont) {
     AppFont.INTER -> InterFamily
     AppFont.DM_SANS -> DMSansFamily
     AppFont.OPEN_SANS -> OpenSansFamily
+    AppFont.NETFLIX_STYLE -> InterFamily
+    AppFont.FIRA_CODE -> FiraCodeFamily
+    AppFont.HACK -> HackFamily
+    AppFont.INCONSOLATA -> InconsolataFamily
 }
 
 @Immutable

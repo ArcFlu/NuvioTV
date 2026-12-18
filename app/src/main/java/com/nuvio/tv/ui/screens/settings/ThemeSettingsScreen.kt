@@ -606,4 +606,7 @@ private fun AppTheme.localizedName(): String = when (this) {
     AppTheme.AMBER -> stringResource(R.string.theme_color_amber)
     AppTheme.ROSE -> stringResource(R.string.theme_color_rose)
     AppTheme.WHITE -> stringResource(R.string.theme_color_white)
+    AppTheme.MUJI -> stringResource(R.string.theme_color_muji)
+    AppTheme.ACNH -> stringResource(R.string.theme_color_acnh)
+    AppTheme.DARK_FOREST -> stringResource(R.string.theme_color_dark_forest)
 }
