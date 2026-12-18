@@ -2695,6 +2695,11 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
     findViewById<android.widget.FrameLayout>(R.id.libass_overlay_container_gl)
         ?.findAssOverlayChild()
         ?.invalidateSubtitles()
+    // ASS/SSA tracks are drawn by the libass overlay at their own script position and ignore the
+    // SubtitleView padding, so lift that overlay with a translation (layout does not reset it).
+    findViewById<android.view.View>(R.id.libass_overlay_container_gl)?.animate()
+        ?.translationY(-liftPx)?.setDuration(150)?.start()
+    android.util.Log.d("NuvioSubLift", "apply lift=$liftPx isAss=$isAss libassContainer=${findViewById<android.view.View>(R.id.libass_overlay_container_gl) != null} subViewH=${subtitleView?.height} subViewPadB=${subtitleView?.paddingBottom}")
     val subView = subtitleView
     if (subView == null) {
         // SubtitleView not yet available (no track selected yet). Don't set the
