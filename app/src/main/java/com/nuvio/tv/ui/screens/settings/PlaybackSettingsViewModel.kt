@@ -200,6 +200,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         deviceLocalPlayerPreferences.setReleaseDecoderOnBackground(enabled)
     }
 
+    suspend fun setNextEpisodeCountdownSeconds(seconds: Int) {
+        playerSettingsDataStore.setNextEpisodeCountdownSeconds(seconds)
+    }
+
     suspend fun setSkipIntroButtonSeconds(seconds: Int) {
         playerSettingsDataStore.setSkipIntroButtonSeconds(seconds)
     }
