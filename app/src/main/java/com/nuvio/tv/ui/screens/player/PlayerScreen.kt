@@ -201,6 +201,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.libass.media.widget.AssSubtitleSurfaceView
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 private const val PLAYER_CONTROLS_FADE_DURATION_MS = 200
@@ -2930,8 +2932,11 @@ private fun PlayerControlsOverlay(
     val customAspectPainter = rememberRawSvgPainter(R.raw.ic_player_aspect_ratio)
     val customEpisodesPainter = rememberRawSvgPainter(R.raw.ic_player_episodes)
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
-    val playbackTimeline by viewModel.playbackTimeline.collectAsState()
-    val isLivePlayback = playbackTimeline.isLive
+    // Only the live flag matters here. Collecting the whole timeline recomposed the full control row
+    // on every position tick (twice a second) while the controls were visible.
+    val isLivePlayback by remember(viewModel) {
+        viewModel.playbackTimeline.map { it.isLive }.distinctUntilChanged()
+    }.collectAsState(initial = viewModel.playbackTimeline.value.isLive)
     // Buttons: Down goes back to the bar (a live stream has none, so Down hides the controls).
     val buttonsDownTarget = if (isLivePlayback) null else progressBarFocusRequester
     val canPause = uiState.isPlaying || uiState.isExoBufferingWithPlayIntent
