@@ -888,7 +888,7 @@ fun CommentOverlay(
                     text = stringResource(R.string.detail_comments_back_hint),
                     modifier = Modifier.padding(start = 18.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.34f)
+                    color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.34f)
                 )
             }
         }
@@ -939,7 +939,7 @@ private fun CommentOverlayContent(
         Text(
             text = stringResource(R.string.detail_comments_title),
             style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.82f)
+            color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.82f)
         )
 
         Column(
@@ -952,7 +952,7 @@ private fun CommentOverlayContent(
                 Text(
                     text = review.authorDisplayName,
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
+                    color = NuvioTheme.colors.TextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
                 review.authorUsername
@@ -961,7 +961,7 @@ private fun CommentOverlayContent(
                         Text(
                             text = "@$username".keepLtr(),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Color.White.copy(alpha = 0.62f)
+                            color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.62f)
                         )
                     }
                 if (overlayLabels.isNotEmpty()) {
@@ -1017,7 +1017,7 @@ private fun CommentOverlayContent(
                 Text(
                     text = commentText,
                     style = commentStyle.copy(textDirection = commentText.contentTextDirection()),
-                    color = Color.White,
+                    color = NuvioTheme.colors.TextPrimary,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1028,20 +1028,20 @@ private fun CommentOverlayContent(
                 Text(
                     text = stringResource(R.string.detail_comments_likes, review.likes),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.56f)
+                    color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.56f)
                 )
                 if (review.hasSpoilerContent && !isSpoilerRevealed) {
                     Text(
                         text = stringResource(R.string.detail_comments_reveal_spoiler_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.62f)
+                        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.62f)
                     )
                 }
                 if (isLoadingNext) {
                     Text(
                         text = "...",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.42f)
+                        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.42f)
                     )
                 }
             }
@@ -1060,13 +1060,13 @@ private fun OverlayMetaRow(labels: List<String>) {
                 Box(
                     modifier = Modifier
                         .size(NuvioTheme.spacing.xs)
-                        .background(Color.White.copy(alpha = 0.42f), CircleShape)
+                        .background(NuvioTheme.colors.TextPrimary.copy(alpha = 0.42f), CircleShape)
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.72f)
+                color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.72f)
             )
         }
     }

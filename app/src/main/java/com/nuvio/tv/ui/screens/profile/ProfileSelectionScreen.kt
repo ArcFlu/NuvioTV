@@ -632,7 +632,7 @@ fun ProfileSelectionScreen(
                         .background(Color.Black.copy(alpha = 0.78f))
                         .border(
                             width = NuvioTheme.spacing.hairline,
-                            color = Color.White.copy(alpha = 0.14f),
+                            color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.14f),
                             shape = RoundedCornerShape(999.dp)
                         )
                         .padding(horizontal = NuvioTheme.spacing.xl, vertical = 14.dp)
@@ -1241,7 +1241,7 @@ private fun ProfileCard(
                 ) {
                     Text(
                         text = "\u2605",
-                        color = Color.White,
+                        color = NuvioTheme.colors.TextPrimary,
                         fontSize = if (compact) 12.sp else 14.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -1323,12 +1323,12 @@ private fun AddProfileCard(
     )
     val plusColor = lerp(
         NuvioTheme.colors.TextTertiary,
-        Color.White,
+        NuvioTheme.colors.TextPrimary,
         focusProgress
     )
     val addBackgroundColor = lerp(
-        Color.White.copy(alpha = 0.06f),
-        Color.White.copy(alpha = 0.12f),
+        NuvioTheme.colors.TextPrimary.copy(alpha = 0.06f),
+        NuvioTheme.colors.TextPrimary.copy(alpha = 0.12f),
         focusProgress
     )
 
@@ -1505,7 +1505,7 @@ internal fun CreateProfileOverlay(
             ) {
                 Text(
                     text = stringResource(R.string.profile_create_title),
-                    color = Color.White,
+                    color = NuvioTheme.colors.TextPrimary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1872,7 +1872,7 @@ internal fun EditProfileOverlay(
                         style = MaterialTheme.typography.labelLarge.copy(
                             textDirection = profile.name.contentTextDirection()
                         ),
-                        color = Color.White,
+                        color = NuvioTheme.colors.TextPrimary,
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -2477,9 +2477,9 @@ private fun ProfilePinBoxes(
             val borderColor by animateColorAsState(
                 targetValue = when {
                     isErrorState -> Color(0xFFE35D5D)
-                    isFilled -> Color.White.copy(alpha = 0.92f)
-                    isActive -> Color.White
-                    else -> Color.White.copy(alpha = 0.72f)
+                    isFilled -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.92f)
+                    isActive -> NuvioTheme.colors.TextPrimary
+                    else -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.72f)
                 },
                 animationSpec = tween(140),
                 label = "pinBoxBorder"
@@ -2487,8 +2487,8 @@ private fun ProfilePinBoxes(
             val backgroundColor by animateColorAsState(
                 targetValue = when {
                     isErrorState -> Color(0xFF311818).copy(alpha = 0.76f)
-                    isFilled -> Color.White.copy(alpha = 0.07f)
-                    isActive -> Color.White.copy(alpha = 0.04f)
+                    isFilled -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.07f)
+                    isActive -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.04f)
                     else -> Color.Transparent
                 },
                 animationSpec = tween(140),
@@ -2521,7 +2521,7 @@ private fun ProfilePinBoxes(
                             modifier = Modifier
                                 .size(dotSize)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(NuvioTheme.colors.TextPrimary)
                         )
                     }
 
@@ -2530,7 +2530,7 @@ private fun ProfilePinBoxes(
                             modifier = Modifier
                                 .width(NuvioTheme.spacing.xxs)
                                 .height(activeCursorHeight)
-                                .background(Color.White.copy(alpha = cursorAlpha))
+                                .background(NuvioTheme.colors.TextPrimary.copy(alpha = cursorAlpha))
                         )
                     }
                 }
@@ -2565,7 +2565,7 @@ private fun ProfileNameField(
     val isRtl = isRtlLayout()
     val moveToAvatarsKey = if (isRtl) AndroidKeyEvent.KEYCODE_DPAD_LEFT else AndroidKeyEvent.KEYCODE_DPAD_RIGHT
     val backgroundColor by animateColorAsState(
-        targetValue = if (isFocused) NuvioTheme.colors.FocusBackground else Color.White.copy(alpha = 0.05f),
+        targetValue = if (isFocused) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.TextPrimary.copy(alpha = 0.05f),
         animationSpec = tween(120),
         label = "profileNameBackground"
     )
@@ -2622,7 +2622,7 @@ private fun ProfileNameField(
                     if (it.isFocused) onFocused()
                 },
             textStyle = TextStyle(
-                color = Color.White,
+                color = NuvioTheme.colors.TextPrimary,
                 fontSize = 16.sp,
                 textDirection = TextDirection.Content
             ),
@@ -2651,11 +2651,11 @@ private fun OverlayButton(
 
     val bgColor by animateColorAsState(
         targetValue = when {
-            !enabled -> Color.White.copy(alpha = 0.04f)
+            !enabled -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.04f)
             isPrimary && isFocused -> NuvioTheme.colors.SecondaryVariant
             isPrimary -> NuvioTheme.colors.Secondary
             isFocused -> NuvioTheme.colors.FocusBackground
-            else -> Color.White.copy(alpha = 0.06f)
+            else -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.06f)
         },
         animationSpec = tween(120),
         label = "btnBg"

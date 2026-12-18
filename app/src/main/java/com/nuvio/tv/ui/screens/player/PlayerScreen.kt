@@ -3631,6 +3631,7 @@ private fun ControlButton(
                 }
             }
             .onFocusChanged {
+                isFocused = it.isFocused
                 if (it.isFocused) onFocused?.invoke()
             },
         colors = IconButtonDefaults.colors(

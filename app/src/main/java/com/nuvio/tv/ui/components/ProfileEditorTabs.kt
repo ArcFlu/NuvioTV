@@ -75,13 +75,13 @@ private fun ProfileEditorTabItem(
         targetValue = when {
             isFocused -> NuvioTheme.colors.FocusBackground
             isSelected -> NuvioTheme.colors.Secondary.copy(alpha = 0.22f)
-            else -> Color.White.copy(alpha = 0.06f)
+            else -> NuvioTheme.colors.TextPrimary.copy(alpha = 0.06f)
         },
         animationSpec = tween(120),
         label = "profileEditorTabBackground"
     )
     val textColor by animateColorAsState(
-        targetValue = if (isSelected || isFocused) Color.White else NuvioTheme.colors.TextSecondary,
+        targetValue = if (isSelected || isFocused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
         animationSpec = tween(120),
         label = "profileEditorTabText"
     )

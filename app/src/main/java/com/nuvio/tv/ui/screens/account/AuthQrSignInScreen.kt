@@ -81,10 +81,13 @@ import kotlinx.coroutines.delay
 
 private val AuthTextPrimary = Color(0xFFF5F7F8)
 private val AuthTextSecondary = Color(0xFF969CA3)
-private val AuthPaneBackground = Color.White.copy(alpha = 0.022f)
+private val AuthPaneBackground: Color
+    @Composable get() = NuvioTheme.colors.TextPrimary.copy(alpha = 0.022f)
 private val AuthPaneBorder = Color.White.copy(alpha = 0.07f)
-private val AuthSecondaryButtonBackground = Color.White.copy(alpha = 0.05f)
-private val AuthSecondaryButtonBorder = Color.White.copy(alpha = 0.09f)
+private val AuthSecondaryButtonBackground: Color
+    @Composable get() = NuvioTheme.colors.TextPrimary.copy(alpha = 0.05f)
+private val AuthSecondaryButtonBorder: Color
+    @Composable get() = NuvioTheme.colors.TextPrimary.copy(alpha = 0.09f)
 
 @Composable
 fun AuthQrSignInScreen(
@@ -525,7 +528,7 @@ private fun AuthQrCodeBlock(
             contentDescription = stringResource(R.string.cd_qr_login),
             modifier = Modifier
                 .size(206.dp)
-                .background(Color.White, RoundedCornerShape(8.dp))
+                .background(NuvioTheme.colors.TextPrimary, RoundedCornerShape(8.dp))
                 .padding(8.dp),
             contentScale = ContentScale.Fit
         )

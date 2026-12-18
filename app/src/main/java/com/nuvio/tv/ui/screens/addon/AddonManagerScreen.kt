@@ -848,7 +848,7 @@ internal fun AddonMessageOverlay(
                     Text(
                         text = visibleMessage,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White
+                        color = NuvioTheme.colors.TextPrimary
                     )
                 }
             }

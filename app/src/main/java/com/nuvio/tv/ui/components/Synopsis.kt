@@ -133,7 +133,7 @@ fun SynopsisDescription(
                         }
                         .background(
                             color = if (isFocused) {
-                                Color.White.copy(alpha = 0.10f)
+                                NuvioTheme.colors.TextPrimary.copy(alpha = 0.10f)
                             } else {
                                 Color.Transparent
                             },
@@ -258,7 +258,7 @@ fun SynopsisOverlay(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
+                    color = NuvioTheme.colors.TextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -327,7 +327,7 @@ fun SynopsisOverlay(
                         style = MaterialTheme.typography.bodyLarge.copy(
                             textDirection = description.contentTextDirection()
                         ),
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.92f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(end = NuvioTheme.spacing.lg)
@@ -337,7 +337,7 @@ fun SynopsisOverlay(
                 Text(
                     text = stringResource(R.string.hero_synopsis_dismiss_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.4f)
+                    color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.4f)
                 )
             }
         }
