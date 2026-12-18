@@ -433,8 +433,14 @@ private fun ThemeSwatchChip(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val palette = remember(theme, customColors) { ThemeColors.getColorPalette(theme, customColors) }
-    val chipShape = RoundedCornerShape(18.dp)
+    val chipShape = remember { RoundedCornerShape(18.dp) }
     val label = theme.localizedName()
+    val accentBrush = remember(palette) { palette.accentBrush() }
+    val focusRing = NuvioTheme.focusRing
+    val ringWidth = NuvioTheme.spacing.xxs
+    val focusedBorder = remember(focusRing, chipShape, ringWidth) {
+        Border(border = focusRing.border(ringWidth), shape = chipShape)
+    }
 
     Card(
         onClick = onClick,
@@ -452,10 +458,7 @@ private fun ThemeSwatchChip(
         ),
         border = CardDefaults.border(
             border = Border.None,
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = chipShape
-            )
+            focusedBorder = focusedBorder
         ),
         shape = CardDefaults.shape(chipShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -475,7 +478,7 @@ private fun ThemeSwatchChip(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(palette.accentBrush()),
+                    .background(accentBrush),
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {
