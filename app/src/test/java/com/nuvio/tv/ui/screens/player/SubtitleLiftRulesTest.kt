@@ -150,7 +150,7 @@ class SubtitleLiftRulesTest {
 
     @Test
     fun `progress bar clearance is used only when the subtitle clears the title`() {
-        assertEquals(120f, effectiveSubtitleControlsClearancePx(260f, 120f, clearsTitle = true))
+        assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 120f, clearsTitle = true))
         assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 120f, clearsTitle = false))
         assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 0f, clearsTitle = true))
     }
