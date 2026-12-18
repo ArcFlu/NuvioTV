@@ -25,6 +25,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
@@ -110,6 +111,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -135,7 +137,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -2887,6 +2892,8 @@ private fun PlayerControlsOverlay(
     val density = LocalDensity.current
     val clearanceOffsetPx = with(density) { (NuvioTheme.spacing.xl - SUBTITLE_CONTROLS_GAP).toPx() }
     val subtitleGapPx = with(density) { SUBTITLE_CONTROLS_GAP.toPx() }
+    // Subtitles lift above the whole icon row, not just the seek bar.
+    val buttonRowClearancePx = with(density) { (NuvioTheme.spacing.xxxl + NuvioTheme.spacing.md).toPx() }
     val latestClearanceCallback by rememberUpdatedState(onSubtitleClearanceChanged)
     val latestTitleBoundsCallback by rememberUpdatedState(onSubtitleTitleBoundsChanged)
     val titleRights = remember { mutableStateMapOf<String, Float>() }
@@ -3016,7 +3023,7 @@ private fun PlayerControlsOverlay(
                                 modifier = Modifier.reportRightEdge("episode", titleRights),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White.copy(alpha = 0.9f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -3276,7 +3283,7 @@ private fun PlayerControlsOverlay(
                                 val rootHeight = coordinates.findRootCoordinates().size.height
                                 if (rootHeight > 0) {
                                     progressBarClearancePx =
-                                        (rootHeight - coordinates.boundsInRoot().top + subtitleGapPx).coerceAtLeast(0f)
+                                        (rootHeight - coordinates.boundsInRoot().top + subtitleGapPx + buttonRowClearancePx).coerceAtLeast(0f)
                                 }
                             }
                     ) {
@@ -3356,7 +3363,7 @@ private fun PlayerControlsProgressBarHost(
         }
         Text(
             text = formatTime(playbackTimeline.currentPosition),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             color = Color.White,
             maxLines = 1
         )
@@ -3385,7 +3392,7 @@ private fun PlayerControlsProgressBarHost(
         Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
         Text(
             text = formatTime((playbackTimeline.duration - playbackTimeline.currentPosition).coerceAtLeast(0L)),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             color = Color.White,
             maxLines = 1
         )
@@ -3466,23 +3473,61 @@ private fun ControlButton(
     label: String = contentDescription
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val labelGapPx = with(LocalDensity.current) { (size + NuvioTheme.spacing.xs).roundToPx() }
+    val density = LocalDensity.current
+    val labelGapPx = with(density) { 14.dp.roundToPx() }
+    val labelSlidePx = with(density) { 4.dp.roundToPx() }
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isFocused) 1f else 0f,
+        animationSpec = tween(150),
+        label = "controlGlow"
+    )
+    val glowColor = NuvioTheme.colors.Secondary
+    // The Box is the Popup's anchor, so the label is centred on this button and sits a fixed gap above it.
+    Box(
+        modifier = Modifier
+            .size(size)
+            .drawBehind {
+                if (glowAlpha > 0f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowColor.copy(alpha = 0.34f * glowAlpha), Color.Transparent),
+                            radius = this.size.minDimension * 0.85f
+                        )
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
     if (isFocused) {
-        // Popup: no layout shift, not clipped by the row, not focusable so it never touches D-pad focus.
         Popup(
-            alignment = Alignment.TopCenter,
-            offset = IntOffset(0, -labelGapPx)
+            popupPositionProvider = remember(labelGapPx) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize
+                    ) = IntOffset(
+                        x = anchorBounds.center.x - popupContentSize.width / 2,
+                        y = anchorBounds.top - popupContentSize.height - labelGapPx
+                    )
+                }
+            }
         ) {
             val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
-            AnimatedVisibility(visibleState = visibleState, enter = fadeIn(tween(120)), exit = ExitTransition.None) {
+            AnimatedVisibility(
+                visibleState = visibleState,
+                enter = fadeIn(tween(120)) + slideInVertically(tween(120)) { labelSlidePx },
+                exit = ExitTransition.None
+            ) {
                 Text(
                     text = label,
-                    style = NuvioTheme.textStyles.metadata,
-                    color = NuvioTheme.colors.TextPrimary,
+                    style = NuvioTheme.textStyles.metadata.copy(
+                        shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 4f)
+                    ),
+                    color = Color.White,
                     maxLines = 1,
-                    modifier = Modifier
-                        .background(NuvioTheme.colors.Surface, RoundedCornerShape(50))
-                        .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xxs)
+                    softWrap = false
                 )
             }
         }
@@ -3535,12 +3580,17 @@ private fun ControlButton(
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused?.invoke()
             },
+        // No box or ring: the focused control scales up over a soft radial accent glow (drawn on the Box) and goes to full opacity.
         colors = IconButtonDefaults.colors(
             containerColor = Color.Transparent,
-            focusedContainerColor = NuvioTheme.colors.Secondary,
-            contentColor = contentColor,
-            focusedContentColor = NuvioTheme.colors.OnSecondary
+            focusedContainerColor = Color.Transparent,
+            pressedContainerColor = NuvioTheme.colors.Secondary.copy(alpha = 0.2f),
+            contentColor = contentColor.copy(alpha = 0.7f),
+            focusedContentColor = contentColor,
+            pressedContentColor = contentColor
         ),
+        border = IconButtonDefaults.border(focusedBorder = Border.None, pressedBorder = Border.None),
+        scale = IconButtonDefaults.scale(focusedScale = 1.18f),
         shape = IconButtonDefaults.shape(shape = CircleShape)
     ) {
         if (iconPainter != null) {
@@ -3556,6 +3606,7 @@ private fun ControlButton(
                 modifier = Modifier.size(28.dp)
             )
         }
+    }
     }
 }
 
@@ -3602,6 +3653,21 @@ private fun ProgressBar(
         label = "bufferedProgress"
     )
     var isFocused by remember { mutableStateOf(false) }
+    val barThickness by animateDpAsState(
+        targetValue = if (isFocused) NuvioTheme.spacing.md else 4.dp,
+        animationSpec = tween(150),
+        label = "barThickness"
+    )
+    val knobRadius by animateDpAsState(
+        targetValue = if (isFocused) 8.dp else 5.dp,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        label = "knobRadius"
+    )
+    val knobHalo by animateFloatAsState(
+        targetValue = if (isFocused) 0.28f else 0f,
+        animationSpec = tween(150),
+        label = "knobHalo"
+    )
 
     Box(
         modifier = modifier
@@ -3612,12 +3678,10 @@ private fun ProgressBar(
                 if (duration > 0) {
                     val x = size.width * animatedProgress
                     val cy = size.height / 2f
-                    if (isFocused) {
-                        drawCircle(Color.White.copy(alpha = 0.28f), radius = 13.dp.toPx(), center = Offset(x, cy))
-                        drawCircle(Color.White, radius = 8.dp.toPx(), center = Offset(x, cy))
-                    } else {
-                        drawCircle(Color.White, radius = 5.dp.toPx(), center = Offset(x, cy))
+                    if (knobHalo > 0f) {
+                        drawCircle(Color.White.copy(alpha = knobHalo), radius = knobRadius.toPx() + 5.dp.toPx(), center = Offset(x, cy))
                     }
+                    drawCircle(Color.White, radius = knobRadius.toPx(), center = Offset(x, cy))
                 }
             }
             .then(
@@ -3732,7 +3796,7 @@ private fun ProgressBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isFocused) NuvioTheme.spacing.md else NuvioTheme.spacing.sm)
+                .height(barThickness)
                 .clip(RoundedCornerShape(3.dp))
                 .background(
                     if (isFocused) Color.White.copy(alpha = 0.45f)
