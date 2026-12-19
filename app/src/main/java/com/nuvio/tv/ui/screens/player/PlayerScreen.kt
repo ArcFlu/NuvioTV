@@ -3248,6 +3248,7 @@ private fun PlayerControlsOverlay(
                             iconPainter = customSubtitlePainter,
                             contentDescription = stringResource(R.string.cd_subtitles),
                             onClick = onShowSubtitleDialog,
+                            onLongClick = onToggleSubtitles,
                             upFocusRequester = progressBarUpFocusRequester,
                             downFocusRequester = buttonsDownTarget,
                             onDownKey = onHideControls,
