@@ -3195,7 +3195,7 @@ private fun PlayerControlsOverlay(
                     ).map { it.id }.toSet()
                     val moreDialogRtl = isRtlLayout()
                     AnimatedVisibility(
-                        visible = true,
+                        visible = uiState.showMoreDialog,
                         enter = slideInHorizontally(
                             animationSpec = tween(NuvioMotion.tokens.durations.fast),
                             initialOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
@@ -3206,7 +3206,6 @@ private fun PlayerControlsOverlay(
                         ) + fadeOut(animationSpec = tween(160))
                     ) {
                         Row(
-                            modifier = Modifier.focusRequester(playPauseFocusRequester).focusGroup(),
                             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -3395,6 +3394,16 @@ private fun PlayerControlsOverlay(
                         }
                     }
 
+                    ControlButton(
+                        icon = Icons.Default.MoreHoriz,
+                        contentDescription = if (uiState.showMoreDialog) stringResource(R.string.cd_close_more_actions) else stringResource(R.string.cd_more_actions),
+                        onClick = onToggleMoreActions,
+                        focusRequester = playPauseFocusRequester,
+                        upFocusRequester = progressBarUpFocusRequester,
+                        downFocusRequester = buttonsDownTarget,
+                        onDownKey = onHideControls,
+                        onFocused = onResetHideTimer
+                    )
                 }
 
                 // Right side - Time display only
