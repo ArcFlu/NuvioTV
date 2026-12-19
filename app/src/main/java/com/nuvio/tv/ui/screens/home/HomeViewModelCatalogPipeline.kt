@@ -759,11 +759,20 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
         viewModelScope.launch { if (malPlanToWatch.load()) scheduleUpdateCatalogRows() }
     }
 
+    // The shuffled Plan To Watch row draws from the whole list, so fetch every page.
+    catalogSnapshot.values.filter { it.isMalPlanToWatch() && it.hasMore && !it.isLoading }.forEach {
+        if (malPlanToWatch.requestedPages.add(it.items.size)) {
+            loadMoreCatalogItemsPipeline(it.catalogId, it.addonId, it.apiType)
+        }
+    }
+
     val (displayRows, baseHeroItems, baseGridItems, fullRowsFiltered) = withContext(catalogUpdateComputeDispatcher) {
         val rawRows = orderedKeys.mapNotNull { key ->
             val row = catalogSnapshot[key] ?: return@mapNotNull null
             val custom = titlesSnapshot[key]
-            if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
+            val named = if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
+            // Shuffle here: the screen takes this row from catalogRows, not from homeRows.
+            if (named.isMalPlanToWatch()) named.copy(items = malPlanToWatch.shuffle.order(named.items)) else named
         }
         val orderedRows = if (hideUnreleased) {
             val today = LocalDate.now()
@@ -921,9 +930,10 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                     if (catalogRow != null && catalogRow.items.isNotEmpty()) {
                         val malDates = if (catalogRow.isMalPlanToWatch()) malPlanToWatch.dates.value else null
                         if (malDates != null) {
-                            // Newest first, with the year rows right under it.
-                            planToWatchRowsWithYears(catalogRow, malDates, LocalDate.now().year)
-                                .forEach { add(HomeRow.Catalog(it)) }
+                            // Shuffled, with the year rows (newest first) right under it.
+                            planToWatchRowsWithYears(
+                                catalogRow, malDates, LocalDate.now().year, malPlanToWatch.shuffle::order
+                            ).forEach { add(HomeRow.Catalog(it)) }
                         } else {
                             add(HomeRow.Catalog(catalogRow))
                         }
