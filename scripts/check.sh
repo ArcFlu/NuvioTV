@@ -10,5 +10,5 @@ if [ "${1:-}" = "--all" ]; then
 else
   ./gradlew :app:testFullDebugUnitTest --no-configuration-cache \
     --tests '*ThemePalettesTest' --tests '*AppFontTest' --tests '*SkipButtonSettingTest' \
-    --tests '*PlayerControlSpecsTest' --tests '*SkipIntroVisibilityRulesTest'
+    --tests '*PlayerControlSpecsTest' --tests '*ProtectedFeaturesTest' --tests '*SkipIntroVisibilityRulesTest'
 fi

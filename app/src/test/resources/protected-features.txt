@@ -1,0 +1,16 @@
+# Running list of features Aldrich explicitly asked to keep. ProtectedFeaturesTest fails if any is removed.
+# Format: name || path relative to app/ || regex (must match somewhere in the file). Add a line whenever he says "always keep X".
+# Removing an entry needs his explicit OK.
+Player "..." button toggles the secondary tools || src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt || (?s)icon = Icons\.Default\.MoreHoriz,.{0,400}?onClick = onToggleMoreActions
+Secondary tools hidden until "..." (not always visible) || src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt || visible = uiState\.showMoreDialog,
+Long-press on subtitles button toggles subtitles || src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt || onClick = onShowSubtitleDialog,\s*onLongClick = onToggleSubtitles
+Control label tooltips (label defaults to contentDescription) || src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt || label: String = contentDescription
+MAL finish-of-anime rating overlay in the player || src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt || MalRatingOverlay\(
+Skip button time setting stored (5/10/15 s) || src/main/java/com/nuvio/tv/data/local/PlayerSettingsDataStore.kt || skip_intro_button_seconds
+Muji theme || src/main/java/com/nuvio/tv/domain/model/AppTheme.kt || MUJI\("Muji"\)
+ACNH theme || src/main/java/com/nuvio/tv/domain/model/AppTheme.kt || ACNH\("ACNH"\)
+Dark Forest theme || src/main/java/com/nuvio/tv/domain/model/AppTheme.kt || DARK_FOREST\("Dark Forest"\)
+Font Fira Code || src/main/java/com/nuvio/tv/domain/model/AppFont.kt || FIRA_CODE\("Fira Code"\)
+Font Hack || src/main/java/com/nuvio/tv/domain/model/AppFont.kt || HACK\("Hack"\)
+Font Inconsolata || src/main/java/com/nuvio/tv/domain/model/AppFont.kt || INCONSOLATA\("Inconsolata"\)
+Debug app id com.nuvio.app (updates the real app) || build.gradle.kts || else "com\.nuvio\.app"
