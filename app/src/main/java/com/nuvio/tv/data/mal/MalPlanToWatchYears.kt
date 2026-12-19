@@ -5,6 +5,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import android.util.Log
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,13 +99,28 @@ internal fun groupPlanToWatchByYear(
     }
 }
 
-/** The main Plan To Watch row sorted newest first, followed by one row per year group. */
+/**
+ * A random order that holds until the app restarts, so cards do not move on every Home rebuild.
+ * Titles that arrive with a later page are mixed in behind the first card, so the row stays at its start.
+ */
+internal class SessionShuffle(private val random: Random = Random.Default) {
+    private val ranks = HashMap<String, Double>()
+
+    @Synchronized
+    fun order(items: List<MetaPreview>): List<MetaPreview> {
+        val first = ranks.values.minOrNull() ?: 0.0
+        return items.sortedBy { ranks.getOrPut(it.id) { first + random.nextDouble() * (1 - first) } }
+    }
+}
+
+/** The main Plan To Watch row, followed by one row per year group. */
 internal fun planToWatchRowsWithYears(
     row: CatalogRow,
     dates: MalPlanToWatchDates,
-    currentYear: Int
+    currentYear: Int,
+    mainOrder: (List<MetaPreview>) -> List<MetaPreview> = { it.sortedByMalStartDate(dates) }
 ): List<CatalogRow> {
-    val sorted = row.copy(items = row.items.sortedByMalStartDate(dates))
+    val main = row.copy(items = mainOrder(row.items))
     val yearRows = groupPlanToWatchByYear(row.items, dates, currentYear).map { (label, items) ->
         row.copy(
             catalogId = "${row.catalogId}#$label",
@@ -114,7 +130,7 @@ internal fun planToWatchRowsWithYears(
             supportsSkip = false
         )
     }
-    return listOf(sorted) + yearRows
+    return listOf(main) + yearRows
 }
 
 /** Loads the start dates of the signed-in user's MAL Plan To Watch list once per user. */
@@ -129,6 +145,11 @@ class MalPlanToWatchSource internal constructor(
         { auth.signedInUsername() },
         { api.planToWatch() }
     )
+
+    internal val shuffle = SessionShuffle()
+
+    /** Row sizes a next page was already asked for, so a failed page is not retried in a loop. */
+    internal val requestedPages = mutableSetOf<Int>()
 
     private val _dates = MutableStateFlow<MalPlanToWatchDates?>(null)
     private var loadedFor: String? = null

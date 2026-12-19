@@ -1,5 +1,7 @@
 package com.nuvio.tv.data.mal
 
+import org.junit.Assert.assertNotEquals
+import kotlin.random.Random
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
@@ -102,5 +104,22 @@ class MalPlanToWatchYearsTest {
     fun sourceDoesNothingWhenSignedOut() = runBlocking {
         val source = MalPlanToWatchSource(username = { null }, fetchEntries = { error("must not fetch") })
         assertFalse(source.load())
+    }
+
+    @Test
+    fun `session shuffle keeps its order across rebuilds and mixes in later pages`() {
+        fun item(id: Int) = MetaPreview(
+            id = "mal:$id", type = ContentType.SERIES, name = "t$id", poster = null,
+            posterShape = PosterShape.POSTER, background = null, logo = null,
+            description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+        )
+        val shuffle = SessionShuffle(Random(1))
+        val first = shuffle.order((1..100).map(::item))
+        assertNotEquals((1..100).map { "mal:$it" }, first.map { it.id })
+        assertEquals(first, shuffle.order((1..100).map(::item)))
+        val all = shuffle.order((1..200).map(::item))
+        assertEquals(200, all.map { it.id }.toSet().size)
+        assertEquals(first, all.filter { it in first })
+        assertEquals(first.first(), all.first())
     }
 }
