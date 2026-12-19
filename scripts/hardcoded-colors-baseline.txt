@@ -9,6 +9,7 @@ ui/components/EpisodeShuffleBadge.kt:1
 ui/components/ErrorState.kt:1
 ui/components/GridContentCard.kt:1
 ui/components/HeroCarousel.kt:1
+ui/components/LaunchAnimation.kt:1
 ui/components/LayoutPreviewAnimation.kt:6
 ui/components/MemberBrandWordmark.kt:7
 ui/components/MonochromePosterPlaceholder.kt:1
@@ -16,7 +17,7 @@ ui/components/ProfileAvatarCircle.kt:2
 ui/components/StartupSplashScreen.kt:1
 ui/components/StreamBadgeChips.kt:5
 ui/components/Synopsis.kt:5
-ui/components/posteroptions/PosterOptionsDialog.kt:1
+ui/components/posteroptions/PosterListPickerDialog.kt:1
 ui/screens/account/AccountScreen.kt:4
 ui/screens/account/AccountSettingsContent.kt:3
 ui/screens/account/AccountSignOutConfirmationDialog.kt:1
