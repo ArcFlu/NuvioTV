@@ -3693,7 +3693,8 @@ private fun ControlButton(
                     val left = buttonLeftInWindow[0]
                     val clamped = controlLabelLeftPx(left, size.roundToPx(), placeable.width, screenWidthPx, labelEdgeMarginPx)
                     placeable.place(
-                        x = clamped - left,
+                        // The zero-size layout is centred in the button Box, so its origin is the button centre.
+                        x = clamped - (left + size.roundToPx() / 2),
                         y = -placeable.height - labelGapPx
                     )
                 }
