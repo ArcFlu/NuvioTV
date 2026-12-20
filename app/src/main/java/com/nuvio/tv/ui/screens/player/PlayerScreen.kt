@@ -122,6 +122,8 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.positionInWindow
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -3212,22 +3214,7 @@ private fun PlayerControlsOverlay(
                             issueReports = uiState.playbackIssueReportsEnabled
                         )
                     ).map { it.id }.toSet()
-                    val moreDialogRtl = isRtlLayout()
-                    AnimatedVisibility(
-                        visible = uiState.showMoreDialog,
-                        enter = slideInHorizontally(
-                            animationSpec = tween(NuvioMotion.tokens.durations.fast),
-                            initialOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
-                        ) + fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
-                        exit = slideOutHorizontally(
-                            animationSpec = tween(160),
-                            targetOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
-                        ) + fadeOut(animationSpec = tween(160))
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    // Always visible: the buttons used on almost every watch. The rest sit behind "...".
                     if (PlayerControlId.NEXT_EPISODE in visibleControls) {
                         ControlButton(
                             icon = Icons.Default.SkipNext,
@@ -3269,6 +3256,22 @@ private fun PlayerControlsOverlay(
                         )
                     }
 
+                    val moreDialogRtl = isRtlLayout()
+                    AnimatedVisibility(
+                        visible = uiState.showMoreDialog,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(NuvioMotion.tokens.durations.fast),
+                            initialOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
+                        ) + fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(160),
+                            targetOffsetX = { (it / 2).towardEnd(moreDialogRtl) }
+                        ) + fadeOut(animationSpec = tween(160))
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                     if (PlayerControlId.CHAPTERS in visibleControls) {
                         ControlButton(
                             icon = Icons.AutoMirrored.Filled.Toc,
@@ -3641,6 +3644,10 @@ private fun ControlButton(
     var isFocused by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val labelGapPx = with(density) { 14.dp.roundToPx() }
+    // Keeps the label inside the screen: a button near an edge would otherwise push it out of bounds.
+    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val labelEdgeMarginPx = with(density) { 24.dp.roundToPx() }
+    val buttonLeftInWindow = remember { intArrayOf(0) }
     // One short tween drives scale, alpha and glow; it is read in graphicsLayer/drawBehind, so a focus move does not recompose the row.
     val focusAnim by animateFloatAsState(
         targetValue = if (isFocused) 1f else 0f,
@@ -3662,6 +3669,7 @@ private fun ControlButton(
     Box(
         modifier = Modifier
             .size(size)
+            .onGloballyPositioned { buttonLeftInWindow[0] = it.positionInWindow().x.toInt() }
             .graphicsLayer {
                 val scale = 1f + 0.18f * focusAnim
                 scaleX = scale
@@ -3695,10 +3703,13 @@ private fun ControlButton(
         val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
         Box(
             modifier = Modifier.layout { measurable, _ ->
-                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints())
+                val maxLabelWidth = (screenWidthPx - 2 * labelEdgeMarginPx).coerceAtLeast(0)
+                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints(maxWidth = maxLabelWidth))
                 layout(0, 0) {
+                    val left = buttonLeftInWindow[0]
+                    val clamped = controlLabelLeftPx(left, size.roundToPx(), placeable.width, screenWidthPx, labelEdgeMarginPx)
                     placeable.place(
-                        x = (size.roundToPx() - placeable.width) / 2,
+                        x = clamped - left,
                         y = -placeable.height - labelGapPx
                     )
                 }
