@@ -1008,6 +1008,7 @@
     <string name="sub_preview_text">Every story begins with a little curiosity.</string>
     <string name="sub_font">Font</string>
     <string name="sub_font_default">Default</string>
+    <string name="sub_font_redvid">RedVid Sans</string>
     <string name="sub_font_serif">Serif</string>
     <string name="sub_font_mono">Monospace</string>
     <string name="sub_font_import">Import from Phone</string>
