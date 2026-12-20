@@ -18,6 +18,15 @@ val DMSansFamily = FontFamily(
     Font(R.font.dm_sans_variable, FontWeight.Bold)
 )
 
+// Custom font, no Regular weight: Light stands in for Normal.
+val RedVidSansFamily = FontFamily(
+    Font(R.font.redvid_sans_light, FontWeight.Light),
+    Font(R.font.redvid_sans_light, FontWeight.Normal),
+    Font(R.font.redvid_sans_medium, FontWeight.Medium),
+    Font(R.font.redvid_sans_medium, FontWeight.SemiBold),
+    Font(R.font.redvid_sans_bold, FontWeight.Bold)
+)
+
 val InterFamily = FontFamily(
     Font(R.font.inter_variable, FontWeight.Normal),
     Font(R.font.inter_variable, FontWeight.Medium),
@@ -54,6 +63,7 @@ val InconsolataFamily = FontFamily(
 )
 
 fun getFontFamily(appFont: AppFont): FontFamily = when (appFont) {
+    AppFont.REDVID_SANS -> RedVidSansFamily
     AppFont.INTER -> InterFamily
     AppFont.DM_SANS -> DMSansFamily
     AppFont.OPEN_SANS -> OpenSansFamily
