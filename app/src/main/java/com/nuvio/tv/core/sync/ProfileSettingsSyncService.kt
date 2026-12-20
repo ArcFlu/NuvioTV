@@ -230,6 +230,29 @@ class ProfileSettingsSyncService @Inject constructor(
         }
     }
 
+    /** Active profile's synced settings as JSON, for a local backup file. Credentials are not included. */
+    suspend fun exportActiveProfileSettingsJson(): String = withContext(Dispatchers.IO) {
+        exportSettingsBlob(profileManager.activeProfileId.value).toString()
+    }
+
+    /**
+     * Replaces the active profile's synced settings with a backup made by [exportActiveProfileSettingsJson],
+     * then pushes them so the next foreground pull does not bring a stale account copy back.
+     */
+    suspend fun importActiveProfileSettingsJson(json: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val features = kotlinx.serialization.json.Json.parseToJsonElement(json)
+                .jsonObject["features"]?.jsonObject
+                ?: return@withContext Result.failure(IllegalArgumentException("No features in backup"))
+            val profileId = profileManager.activeProfileId.value
+            syncMutex.withLock { applySettingsBlob(profileId, features, buildSettingsSignature(features)) }
+            pushProfileSettingsToRemote(profileId)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to import settings backup", e)
+            Result.failure(e)
+        }
+    }
+
     suspend fun pushCurrentProfileToRemote(): Result<Unit> =
         pushProfileSettingsToRemote(profileManager.activeProfileId.value)
 
