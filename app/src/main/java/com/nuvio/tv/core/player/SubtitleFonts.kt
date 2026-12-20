@@ -20,10 +20,11 @@ data class SubtitleFont(val id: String, val name: String, val legacyIds: List<St
 
 object SubtitleFonts {
     const val DEFAULT = "default"
+    const val REDVID = "redvid"
     const val SERIF = "serif"
     const val MONO = "mono"
     const val MAX_BYTES = 10 * 1024 * 1024
-    val builtIn = listOf(DEFAULT, SERIF, MONO)
+    val builtIn = listOf(REDVID, DEFAULT, SERIF, MONO)
     private val customId = Regex("custom-[a-f0-9-]{36}")
 
     fun isCustom(id: String): Boolean = customId.matches(id)
@@ -44,6 +45,7 @@ class SubtitleFontStore private constructor(private val dir: File) {
     private val json = Json { ignoreUnknownKeys = true }
     private val typefaces = ConcurrentHashMap<String, Typeface>()
     private val lineHeights = ConcurrentHashMap<String, Float>()
+    @Volatile private var redvidTypeface: Typeface? = null
     private val mutableFonts = MutableStateFlow(migrateLegacyIds(readIndex()))
     val fonts: StateFlow<List<SubtitleFont>> = mutableFonts.asStateFlow()
 
@@ -51,6 +53,7 @@ class SubtitleFontStore private constructor(private val dir: File) {
     fun currentId(id: String): String = mutableFonts.value.firstOrNull { id in it.legacyIds }?.id ?: id
 
     fun cachedTypeface(id: String): Typeface? = when (id) {
+        SubtitleFonts.REDVID -> redvidTypeface
         SubtitleFonts.SERIF -> Typeface.SERIF
         SubtitleFonts.MONO -> Typeface.MONOSPACE
         else -> typefaces[id]
@@ -147,7 +150,12 @@ class SubtitleFontStore private constructor(private val dir: File) {
 
         fun get(context: Context): SubtitleFontStore = instance ?: synchronized(this) {
             instance ?: SubtitleFontStore(File(context.applicationContext.filesDir, "subtitle-fonts"))
-                .also { instance = it }
+                .also {
+                    it.redvidTypeface = androidx.core.content.res.ResourcesCompat.getFont(
+                        context.applicationContext, com.nuvio.tv.R.font.redvid_sans_medium
+                    )
+                    instance = it
+                }
         }
     }
 }

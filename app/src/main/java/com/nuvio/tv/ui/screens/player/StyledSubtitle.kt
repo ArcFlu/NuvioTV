@@ -97,7 +97,15 @@ private fun paintLineHeightEm(typeface: Typeface?): Float {
     return (metrics.bottom - metrics.top) / LINE_HEIGHT_SAMPLE_TEXT_SIZE
 }
 
+// Medium for regular text (the family has no Regular weight, and Light is too thin over video).
+private val RedVidSubtitleFamily = FontFamily(
+    Font(com.nuvio.tv.R.font.redvid_sans_medium, androidx.compose.ui.text.font.FontWeight.Normal),
+    Font(com.nuvio.tv.R.font.redvid_sans_medium, androidx.compose.ui.text.font.FontWeight.Medium),
+    Font(com.nuvio.tv.R.font.redvid_sans_bold, androidx.compose.ui.text.font.FontWeight.Bold)
+)
+
 private fun builtInSubtitleFontFamily(fontId: String): FontFamily = when (fontId) {
+    SubtitleFonts.REDVID -> RedVidSubtitleFamily
     SubtitleFonts.SERIF -> FontFamily.Serif
     SubtitleFonts.MONO -> FontFamily.Monospace
     else -> FontFamily.Default
