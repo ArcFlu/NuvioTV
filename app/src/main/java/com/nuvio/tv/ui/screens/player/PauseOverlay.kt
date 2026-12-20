@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +53,7 @@ import android.text.format.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.util.contentTextDirection
@@ -145,7 +145,7 @@ private fun PauseProgressBar(timeline: StateFlow<PlaybackTimelineState>?) {
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .height(4.dp)
-                    .background(NuvioTheme.colors.Primary)
+                    .background(NuvioTheme.colors.Secondary)
             )
         }
         Row(
