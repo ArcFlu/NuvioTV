@@ -42,6 +42,9 @@ class SettingsBackupReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 if (action == ACTION_EXPORT) {
+                    // A file pushed with adb is owned by the shell user and cannot be overwritten by the app, but the
+                    // app can delete it (it owns the directory), so replace rather than overwrite.
+                    file.delete()
                     file.writeText(withDebugSettings(syncService.exportActiveProfileSettingsJson()))
                     Log.i(TAG, "Exported settings to ${file.absolutePath} (${file.length()} bytes)")
                 } else if (!file.exists()) {
