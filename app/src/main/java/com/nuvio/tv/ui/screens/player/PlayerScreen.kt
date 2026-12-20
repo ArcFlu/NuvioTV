@@ -3683,7 +3683,11 @@ private fun ControlButton(
         val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
         Box(
             modifier = Modifier.layout { measurable, _ ->
-                val maxLabelWidth = (screenWidthPx - 2 * labelEdgeMarginPx).coerceAtLeast(0)
+                // Keep the label centred on the button: near a screen edge, wrap onto two lines
+                // instead of sliding sideways.
+                val centerX = buttonLeftInWindow[0] + size.roundToPx() / 2
+                val maxLabelWidth = (2 * minOf(centerX - labelEdgeMarginPx, screenWidthPx - labelEdgeMarginPx - centerX))
+                    .coerceIn(0, (screenWidthPx - 2 * labelEdgeMarginPx).coerceAtLeast(0))
                 val placeable = measurable.measure(androidx.compose.ui.unit.Constraints(maxWidth = maxLabelWidth))
                 layout(0, 0) {
                     val left = buttonLeftInWindow[0]
@@ -3706,8 +3710,8 @@ private fun ControlButton(
                         shadow = Shadow(Color.Black.copy(alpha = PLAYER_LABEL_SHADOW_ALPHA), Offset(0f, 1f), 6f)
                     ),
                     color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier
                         .background(Color.Black.copy(alpha = PLAYER_LABEL_PILL_ALPHA), RoundedCornerShape(50))
                         .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xxs)
