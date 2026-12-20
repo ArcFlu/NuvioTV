@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.ui.theme.NuvioTheme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,7 +74,9 @@ fun PauseOverlay(
     description: String?,
     cast: List<MetaCastMember>,
     modifier: Modifier = Modifier,
-    showClock: Boolean = true
+    showClock: Boolean = true,
+    timeline: StateFlow<PlaybackTimelineState>? = null,
+    playbackSpeed: Float = 1f
 ) {
     var selectedCastMember by remember { mutableStateOf<MetaCastMember?>(null) }
 
@@ -89,7 +94,7 @@ fun PauseOverlay(
         ),
         topEndContent = {
             if (showClock) {
-                PauseOverlayClock()
+                PauseOverlayClock(timeline = timeline, playbackSpeed = playbackSpeed)
             }
         }
     ) {
@@ -115,16 +120,62 @@ fun PauseOverlay(
                     cast = cast,
                     onCastSelected = { selectedCastMember = it }
                 )
+                if (showClock) {
+                    PauseProgressBar(timeline = timeline)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PauseOverlayClock(modifier: Modifier = Modifier) {
+private fun PauseProgressBar(timeline: StateFlow<PlaybackTimelineState>?) {
+    val state = timeline?.collectAsState()?.value ?: return
+    if (state.duration <= 0L) return
+    val fraction = (state.currentPosition.toFloat() / state.duration.toFloat()).coerceIn(0f, 1f)
+    Column(modifier = Modifier.fillMaxWidth().padding(top = NuvioTheme.spacing.lg)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color.White.copy(alpha = 0.25f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(4.dp)
+                    .background(NuvioTheme.colors.Primary)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = NuvioTheme.spacing.sm),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = formatTime(state.currentPosition),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NuvioTheme.colors.TextSecondary
+            )
+            Text(
+                text = "-" + formatTime((state.duration - state.currentPosition).coerceAtLeast(0L)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NuvioTheme.colors.TextSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun PauseOverlayClock(
+    timeline: StateFlow<PlaybackTimelineState>?,
+    playbackSpeed: Float,
+    modifier: Modifier = Modifier
+) {
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
     val formatter = remember(context) { DateFormat.getTimeFormat(context) }
+    val state = timeline?.collectAsState()?.value
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -135,15 +186,27 @@ private fun PauseOverlayClock(modifier: Modifier = Modifier) {
         }
     }
 
-    Text(
-        text = formatter.format(Date(nowMillis)),
-        style = MaterialTheme.typography.headlineSmall.copy(
-            fontWeight = FontWeight.Normal,
-            fontSize = 34.sp
-        ),
-        color = Color.White.copy(alpha = 0.95f),
-        modifier = modifier
-    )
+    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+        Text(
+            text = formatter.format(Date(nowMillis)),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Normal,
+                fontSize = 34.sp
+            ),
+            color = Color.White.copy(alpha = 0.95f)
+        )
+        if (state != null && state.duration > 0L) {
+            val speed = playbackSpeed.takeIf { it > 0f } ?: 1f
+            val remainingMs = kotlin.math.ceil(
+                (state.duration - state.currentPosition).coerceAtLeast(0L).toDouble() / speed.toDouble()
+            ).toLong()
+            Text(
+                text = stringResource(R.string.player_ends_at, formatter.format(Date(nowMillis + remainingMs))),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.78f)
+            )
+        }
+    }
 }
 
 @Composable
@@ -160,7 +223,7 @@ private fun PauseMetadataView(
     onCastSelected: (MetaCastMember) -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Bottom
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
