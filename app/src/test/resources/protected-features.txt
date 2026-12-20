@@ -14,3 +14,4 @@ Font Fira Code || src/main/java/com/nuvio/tv/domain/model/AppFont.kt || FIRA_COD
 Font Hack || src/main/java/com/nuvio/tv/domain/model/AppFont.kt || HACK\("Hack"\)
 Font Inconsolata || src/main/java/com/nuvio/tv/domain/model/AppFont.kt || INCONSOLATA\("Inconsolata"\)
 Debug app id com.nuvio.app (updates the real app) || build.gradle.kts || else "com\.nuvio\.app"
+Next episode, subtitles (CC) and audio-language buttons always visible, not behind "..." || src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt || (?s)PlayerControlId\.AUDIO in visibleControls\) \{.{0,1500}?val moreDialogRtl = isRtlLayout\(\)
