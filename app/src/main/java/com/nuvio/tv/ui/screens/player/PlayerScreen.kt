@@ -1400,6 +1400,8 @@ fun PlayerScreen(
             description = uiState.description,
             cast = uiState.castMembers,
             showClock = !uiState.isLive,
+            timeline = viewModel.playbackTimeline,
+            playbackSpeed = uiState.playbackSpeed,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2.5f)
