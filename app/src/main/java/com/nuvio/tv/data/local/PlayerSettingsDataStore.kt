@@ -168,9 +168,9 @@ data class SubtitleStyleSettings(
     val hdrTextColor: Int = Color.White.toArgb(),
     val hdrBrightness: Int = HDR_BRIGHTNESS_DEFAULT, // 0-100, see hdrBrightnessFactor
     val hdrDimPlayerControls: Boolean = false,
-    val fontId: String = SubtitleFonts.DEFAULT,
+    val fontId: String = SubtitleFonts.REDVID,
     val backgroundRadius: Int = 0,
-    val shadowEnabled: Boolean = false,
+    val shadowEnabled: Boolean = true,
     val shadowOpacity: Int = SHADOW_OPACITY_DEFAULT,
     val shadowSize: Int = SHADOW_SIZE_DEFAULT,
     val fileColorBrightness: Float = 1f,
@@ -1292,10 +1292,10 @@ class PlayerSettingsDataStore @Inject constructor(
                         hdrTextColor = prefs[subtitleHdrTextColorKey] ?: Color.White.toArgb(),
                         hdrBrightness = prefs[subtitleHdrBrightnessKey] ?: SubtitleStyleSettings.HDR_BRIGHTNESS_DEFAULT,
                         hdrDimPlayerControls = prefs[subtitleHdrDimPlayerControlsKey] ?: false,
-                        fontId = SubtitleFontStore.get(context).currentId(prefs[subtitleFontIdKey] ?: SubtitleFonts.DEFAULT),
+                        fontId = SubtitleFontStore.get(context).currentId(prefs[subtitleFontIdKey] ?: SubtitleFonts.REDVID),
                         backgroundRadius = (prefs[subtitleBackgroundRadiusKey] ?: 0)
                             .coerceIn(0, SubtitleStyleSettings.BACKGROUND_RADIUS_MAX),
-                        shadowEnabled = prefs[subtitleShadowEnabledKey] ?: false,
+                        shadowEnabled = prefs[subtitleShadowEnabledKey] ?: true,
                         shadowOpacity = (prefs[subtitleShadowOpacityKey] ?: SubtitleStyleSettings.SHADOW_OPACITY_DEFAULT)
                             .coerceIn(0, 100),
                         shadowSize = (prefs[subtitleShadowSizeKey] ?: SubtitleStyleSettings.SHADOW_SIZE_DEFAULT)

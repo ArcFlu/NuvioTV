@@ -129,7 +129,7 @@ class StyledSubtitlePresenterTest {
 
     @Test
     fun `styled renderer is only used for fonts, backgrounds and shadows`() {
-        val defaults = SubtitleStyleSettings()
+        val defaults = SubtitleStyleSettings().copy(fontId = SubtitleFonts.DEFAULT, shadowEnabled = false)
 
         assertFalse(defaults.usesStyledRenderer)
         assertTrue(defaults.copy(fontId = SubtitleFonts.SERIF).usesStyledRenderer)
