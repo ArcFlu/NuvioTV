@@ -13,7 +13,8 @@ class AppFontTest {
     }
 
     @Test
-    fun `default font is Inter and all requested options exist`() {
+    fun `default font is RedVid Sans and all requested options exist`() {
+        assertEquals("RedVid Sans", AppFont.REDVID_SANS.displayName)
         assertEquals("Inter", AppFont.INTER.displayName)
         val names = AppFont.entries.map { it.displayName }
         listOf("Fira Code", "Hack", "Inconsolata").forEach { assertTrue(it, it in names) }
