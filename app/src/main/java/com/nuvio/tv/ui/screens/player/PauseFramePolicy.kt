@@ -8,13 +8,15 @@ internal const val PAUSE_CLEAR_FRAME_DELAY_MS = 5_000L
 internal const val PAUSE_DETAILS_DELAY_MS = 30_000L
 
 /**
- * Down or Back pressed to clear the frame just after the controls faded by themselves means "clear it":
- * Down must not bring them back and Back must not exit the player.
+ * Down pressed to clear the frame just after the controls faded by themselves must not bring them back.
  */
 internal const val PAUSE_CLEAR_DISMISS_GRACE_MS = 1_500L
 
 internal fun isDismissRightAfterPauseClear(clearedAtMs: Long, nowMs: Long): Boolean =
     clearedAtMs > 0L && nowMs - clearedAtMs in 0L until PAUSE_CLEAR_DISMISS_GRACE_MS
+
+/** A manual pause, not buffering or a pause the player made itself. */
+internal fun isPausedByViewer(isPlaying: Boolean, userPausedManually: Boolean): Boolean = !isPlaying && userPausedManually
 
 /** A key press while paused restarts the clear-frame and details timers. */
 internal fun shouldRestartPauseTimers(
@@ -22,4 +24,4 @@ internal fun shouldRestartPauseTimers(
     userPausedManually: Boolean,
     timersStarted: Boolean,
     frameHeld: Boolean
-): Boolean = !isPlaying && userPausedManually && (timersStarted || frameHeld)
+): Boolean = isPausedByViewer(isPlaying, userPausedManually) && (timersStarted || frameHeld)

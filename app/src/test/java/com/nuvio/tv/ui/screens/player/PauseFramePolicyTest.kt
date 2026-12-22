@@ -12,10 +12,17 @@ class PauseFramePolicyTest {
     }
 
     @Test
-    fun `down or back counts as a dismissal only right after the controls faded by themselves`() {
+    fun `down counts as a dismissal only right after the controls faded by themselves`() {
         assertTrue(isDismissRightAfterPauseClear(clearedAtMs = 10_000L, nowMs = 10_400L))
         assertFalse(isDismissRightAfterPauseClear(clearedAtMs = 10_000L, nowMs = 11_500L))
         assertFalse(isDismissRightAfterPauseClear(clearedAtMs = 0L, nowMs = 500L))
+    }
+
+    @Test
+    fun `buffering or playing is not a viewer pause`() {
+        assertTrue(isPausedByViewer(isPlaying = false, userPausedManually = true))
+        assertFalse(isPausedByViewer(isPlaying = false, userPausedManually = false))
+        assertFalse(isPausedByViewer(isPlaying = true, userPausedManually = true))
     }
 
     @Test
