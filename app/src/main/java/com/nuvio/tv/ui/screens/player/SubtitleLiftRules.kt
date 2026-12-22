@@ -94,6 +94,13 @@ internal fun subtitleBlockWidthPx(
     return (minOf(widestLine, metrics.wrapWidthPx) + metrics.innerPaddingPx * 2f) * metrics.scaleX
 }
 
+/** No line takes no room, so a gap between lines must not raise the lift; a bitmap line has no known width. */
+internal fun subtitleLineWidthForLiftPx(cue: SubtitleCueState, measure: (String) -> Float): Float? = when {
+    !cue.visible -> 0f
+    cue.hasBitmap -> null
+    else -> measure(cue.text)
+}
+
 /** Whether the line fits between the title (left, if any) and the icon row (right). Unknown sizes never fit. */
 internal fun subtitleFitsBesideControls(
     blockWidthPx: Float?,
