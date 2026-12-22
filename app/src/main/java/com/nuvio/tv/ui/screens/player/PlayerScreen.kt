@@ -2670,9 +2670,9 @@ private fun SubtitleLiftEffect(
     // Only the line on screen matters: the hold below keeps the lift from dropping while the controls stay up.
     val subtitleMeasurePaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
     val subtitleBlockPx = remember(subtitleWidthKey, subtitleCueState) {
-        measuredSubtitleTextMetrics
-            ?.takeIf { subtitleCueState.visible && !subtitleCueState.hasBitmap }
-            ?.let { measureSubtitleBlockPx(subtitleMeasurePaint, subtitleCueState.text, it) }
+        measuredSubtitleTextMetrics?.let { metrics ->
+            subtitleLineWidthForLiftPx(subtitleCueState) { measureSubtitleBlockPx(subtitleMeasurePaint, it, metrics) }
+        }
     }
     val subtitleTitleMarginPx = with(LocalDensity.current) { SUBTITLE_TITLE_MARGIN.toPx() }
     val subtitleFitsBesideControls = measuredSubtitleTextMetrics?.let {

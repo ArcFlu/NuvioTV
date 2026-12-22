@@ -158,6 +158,14 @@ class SubtitleLiftRulesTest {
     }
 
     @Test
+    fun `a gap between lines keeps the low position and a bitmap line does not`() {
+        val measure = { text: String -> text.length * 10f }
+        assertTrue(fits(subtitleLineWidthForLiftPx(SubtitleCueState(visible = false), measure)))
+        assertFalse(fits(subtitleLineWidthForLiftPx(SubtitleCueState(visible = true, hasBitmap = true), measure)))
+        assertEquals(40f, subtitleLineWidthForLiftPx(SubtitleCueState(visible = true, text = "What"), measure))
+    }
+
+    @Test
     fun `subtitle sits just above the bar only when it fits beside the controls`() {
         assertEquals(120f, effectiveSubtitleControlsClearancePx(260f, 120f, fitsBesideControls = true))
         assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 120f, fitsBesideControls = false))
