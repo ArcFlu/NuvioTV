@@ -732,7 +732,9 @@ class PlayerRuntimeController(
     internal var mpvDelayStartAfterAfrSwitch: Boolean = false
     internal var fieldRateSwitchJob: Job? = null
     internal var pauseOverlayJob: Job? = null
-    internal val pauseOverlayDelayMs = 5000L
+    /** True once the viewer hid the controls while paused: the frame stays clear until the next key press. */
+    internal var pauseFrameHeld = false
+    internal var pauseControlsClearedAtMs = 0L
     internal val seekProgressSyncDebounceMs = 700L
     internal val audioDelayUs = AtomicLong(0L)
     internal val subtitleDelayUs = AtomicLong(0L)

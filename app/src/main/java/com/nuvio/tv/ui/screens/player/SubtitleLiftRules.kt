@@ -94,23 +94,27 @@ internal fun subtitleBlockWidthPx(
     return (minOf(widestLine, metrics.wrapWidthPx) + metrics.innerPaddingPx * 2f) * metrics.scaleX
 }
 
-internal fun subtitleClearsTitle(
+/** Whether the line fits between the title (left, if any) and the icon row (right). Unknown sizes never fit. */
+internal fun subtitleFitsBesideControls(
     blockWidthPx: Float?,
     centerXPx: Float,
     titleRightPx: Float,
+    iconsLeftPx: Float,
     marginPx: Float
 ): Boolean {
-    if (blockWidthPx == null) return false
-    if (titleRightPx <= 0f) return true
-    return centerXPx - blockWidthPx / 2f - marginPx >= titleRightPx
+    if (blockWidthPx == null || iconsLeftPx <= 0f) return false
+    val half = blockWidthPx / 2f + marginPx
+    return centerXPx + half <= iconsLeftPx && (titleRightPx <= 0f || centerXPx - half >= titleRightPx)
 }
 
 internal fun effectiveSubtitleControlsClearancePx(
     fullClearancePx: Float,
     progressBarClearancePx: Float,
-    clearsTitle: Boolean
-): Float {
-    // Subtitles clear the whole control block (title, icon row and bar), whether or not they sit beside the title:
-    // the shorter bar-only lift left them drawn over the icon row and the episode title.
-    return fullClearancePx
-}
+    fitsBesideControls: Boolean
+): Float =
+    // Sit just above the bar only when the line touches neither the title nor the icon row; otherwise clear them all.
+    if (fitsBesideControls && progressBarClearancePx > 0f) {
+        minOf(progressBarClearancePx, fullClearancePx)
+    } else {
+        fullClearancePx
+    }

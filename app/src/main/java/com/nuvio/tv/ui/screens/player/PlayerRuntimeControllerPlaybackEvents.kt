@@ -1626,45 +1626,70 @@ internal fun PlayerRuntimeController.scheduleHideSubtitleDelayOverlay() {
     }
 }
 
+/** While paused: first clear the controls off the frame, then (much later) show the details screen. */
 internal fun PlayerRuntimeController.schedulePauseOverlay() {
     pauseOverlayJob?.cancel()
-
-    if (!_uiState.value.pauseOverlayEnabled || !hasRenderedFirstFrame || !userPausedManually) {
-        _uiState.update { it.copy(showPauseOverlay = false) }
-        return
-    }
-
+    pauseOverlayJob = null
+    pauseFrameHeld = false
+    pauseControlsClearedAtMs = 0L
     _uiState.update { it.copy(showPauseOverlay = false) }
+
+    if (!hasRenderedFirstFrame || !userPausedManually) return
+
     pauseOverlayJob = scope.launch {
-        delay(pauseOverlayDelayMs)
+        delay(PAUSE_CLEAR_FRAME_DELAY_MS)
+        if (!_uiState.value.canChangePausedView()) return@launch
+        if (_uiState.value.showControls) {
+            _uiState.update { it.copy(showControls = false) }
+            pauseControlsClearedAtMs = android.os.SystemClock.elapsedRealtime()
+        }
+        delay(PAUSE_DETAILS_DELAY_MS - PAUSE_CLEAR_FRAME_DELAY_MS)
         val s = _uiState.value
-        val anyPanelOpen = s.showSubtitleOverlay || s.showSubtitleStylePanel ||
-            s.showSpeedDialog || s.showMoreDialog || s.showDiscTitlesDialog || s.showEpisodesPanel ||
-            s.showSourcesPanel || s.showChaptersPanel || s.showAudioOverlay || s.showStreamInfoOverlay ||
-            s.showSubtitleTimingDialog || s.showSubtitleDelayOverlay || s.showPartyPanel
-        if (!s.isPlaying && s.pauseOverlayEnabled && s.error == null && !anyPanelOpen) {
+        if (s.pauseOverlayEnabled && s.canChangePausedView()) {
             _uiState.update { it.copy(showPauseOverlay = true, showControls = false) }
         }
     }
 }
 
+private fun PlayerUiState.canChangePausedView(): Boolean {
+    val anyPanelOpen = showSubtitleOverlay || showSubtitleStylePanel ||
+        showSpeedDialog || showMoreDialog || showDiscTitlesDialog || showEpisodesPanel ||
+        showSourcesPanel || showChaptersPanel || showAudioOverlay || showStreamInfoOverlay ||
+        showSubtitleTimingDialog || showSubtitleDelayOverlay || showPartyPanel
+    return !isPlaying && error == null && !anyPanelOpen
+}
+
 internal fun PlayerRuntimeController.cancelPauseOverlay() {
     pauseOverlayJob?.cancel()
     pauseOverlayJob = null
+    pauseFrameHeld = false
+    pauseControlsClearedAtMs = 0L
     _uiState.update { it.copy(showPauseOverlay = false) }
 }
 
 fun PlayerRuntimeController.onUserInteraction() {
     if (_uiState.value.showPauseOverlay) {
-        cancelPauseOverlay()
+        schedulePauseOverlay()
         showControlsTemporarily()
-    } else if (pauseOverlayJob != null && !_uiState.value.isPlaying && userPausedManually) {
+    } else if (
+        shouldRestartPauseTimers(
+            isPlaying = _uiState.value.isPlaying,
+            userPausedManually = userPausedManually,
+            timersStarted = pauseOverlayJob != null,
+            frameHeld = pauseFrameHeld
+        )
+    ) {
         schedulePauseOverlay()
     }
 }
 
+/** While paused this also stops the pause timers, so the frame stays clear until the next key press. */
 fun PlayerRuntimeController.hideControls() {
     hideControlsJob?.cancel()
+    if (!_uiState.value.isPlaying && userPausedManually) {
+        cancelPauseOverlay()
+        pauseFrameHeld = true
+    }
     _uiState.update { it.copy(showControls = false, showSeekOverlay = false, showMoreDialog = false) }
 }
 
@@ -2268,7 +2293,7 @@ fun PlayerRuntimeController.onEvent(
             _uiState.update { it.copy(showDisplayModeInfo = false) }
         }
         PlayerEvent.OnDismissPauseOverlay -> {
-            cancelPauseOverlay()
+            _uiState.update { it.copy(showPauseOverlay = false) }
         }
         PlayerEvent.OnSkipIntro -> {
             skipActiveInterval()
