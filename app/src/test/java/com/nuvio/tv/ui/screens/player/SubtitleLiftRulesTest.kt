@@ -140,18 +140,27 @@ class SubtitleLiftRulesTest {
         assertEquals(1810f, subtitleBlockWidthPx("x".repeat(500), metrics) { it.length * 10f })
     }
 
+    private fun fits(width: Float?, titleRight: Float = 0f, iconsLeft: Float = 1400f) =
+        subtitleFitsBesideControls(width, centerXPx = 960f, titleRightPx = titleRight, iconsLeftPx = iconsLeft, marginPx = 16f)
+
     @Test
-    fun `subtitle clears the title only when its left edge stays right of the title`() {
-        assertTrue(subtitleClearsTitle(600f, centerXPx = 960f, titleRightPx = 600f, marginPx = 16f))
-        assertFalse(subtitleClearsTitle(800f, centerXPx = 960f, titleRightPx = 600f, marginPx = 16f))
-        assertFalse(subtitleClearsTitle(null, centerXPx = 960f, titleRightPx = 600f, marginPx = 16f))
-        assertTrue(subtitleClearsTitle(1800f, centerXPx = 960f, titleRightPx = 0f, marginPx = 16f))
+    fun `subtitle fits beside the controls only when it touches neither the title nor the icons`() {
+        assertTrue(fits(800f))
+        assertFalse(fits(900f))
+        assertTrue(fits(600f, titleRight = 600f))
+        assertFalse(fits(800f, titleRight = 600f))
     }
 
     @Test
-    fun `progress bar clearance is used only when the subtitle clears the title`() {
-        assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 120f, clearsTitle = true))
-        assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 120f, clearsTitle = false))
-        assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 0f, clearsTitle = true))
+    fun `an unknown subtitle width or unmeasured icon row never counts as fitting`() {
+        assertFalse(fits(null))
+        assertFalse(fits(100f, iconsLeft = 0f))
+    }
+
+    @Test
+    fun `subtitle sits just above the bar only when it fits beside the controls`() {
+        assertEquals(120f, effectiveSubtitleControlsClearancePx(260f, 120f, fitsBesideControls = true))
+        assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 120f, fitsBesideControls = false))
+        assertEquals(260f, effectiveSubtitleControlsClearancePx(260f, 0f, fitsBesideControls = true))
     }
 }

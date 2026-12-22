@@ -280,6 +280,9 @@ class PlayerViewModel @Inject constructor(
         controller.hideControls()
     }
 
+    fun isDismissRightAfterPauseClear(): Boolean =
+        isDismissRightAfterPauseClear(controller.pauseControlsClearedAtMs, android.os.SystemClock.elapsedRealtime())
+
     fun attachHostActivity(activity: android.app.Activity?) {
         controller.attachHostActivity(activity)
     }

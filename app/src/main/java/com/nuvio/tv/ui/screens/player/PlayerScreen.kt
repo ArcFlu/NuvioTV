@@ -210,7 +210,7 @@ import kotlinx.coroutines.withContext
 private const val PLAYER_CONTROLS_FADE_DURATION_MS = 200
 
 // Control-bar transparency: a light, short bottom scrim and translucent tracks so the video shows through.
-private val PLAYER_CONTROLS_SCRIM_HEIGHT = 180.dp
+private val PLAYER_CONTROLS_SCRIM_HEIGHT = 130.dp
 private const val PLAYER_CONTROLS_SCRIM_MAX_ALPHA = 0.35f
 private const val PLAYER_SEEK_TRACK_ALPHA = 0.28f
 private const val PLAYER_SEEK_TRACK_FOCUSED_ALPHA = 0.36f
@@ -277,6 +277,7 @@ fun PlayerScreen(
     val context = LocalContext.current
     val isRtl = isRtlLayout()
     val containerFocusRequester = remember { FocusRequester() }
+    var containerHasFocus by remember { mutableStateOf(false) }
     val playPauseFocusRequester = remember { FocusRequester() }
     val progressBarFocusRequester = remember { FocusRequester() }
     val episodesFocusRequester = remember { FocusRequester() }
@@ -421,7 +422,7 @@ fun PlayerScreen(
             }
             hideControlsAfterStreamInfo = false
         } else if (uiState.showPauseOverlay) {
-            viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
+            viewModel.hideControls()
         } else if (uiState.showMoreDialog) {
             focusPlayAfterMoreBack = true
             viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
@@ -461,6 +462,8 @@ fun PlayerScreen(
         } else if (uiState.postPlayMode is PostPlayMode.StillWatching) {
             viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt)
         } else if (uiState.showControls) {
+            viewModel.hideControls()
+        } else if (viewModel.isDismissRightAfterPauseClear()) {
             viewModel.hideControls()
         } else {
             exitPlayer()
@@ -724,6 +727,7 @@ fun PlayerScreen(
             .fillMaxSize()
             .then(if (transparentLetterbox) Modifier else Modifier.background(Color.Black))
             .focusRequester(containerFocusRequester)
+            .onFocusChanged { containerHasFocus = it.isFocused }
             .focusable(enabled = uiState.error == null)
             .onPreviewKeyEvent { keyEvent ->
                 // Consume the confirm KEY_UP that opened the subtitle timing dialog before
@@ -949,6 +953,9 @@ fun PlayerScreen(
                             KeyEvent.KEYCODE_MEDIA_PAUSE,
                             KeyEvent.KEYCODE_MEDIA_STOP -> {
                             }
+                            // Straight back to the picture, with no controls over it.
+                            KeyEvent.KEYCODE_DPAD_DOWN,
+                            KeyEvent.KEYCODE_BACK -> viewModel.hideControls()
                             else -> {
                                 viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
                             }
@@ -1014,7 +1021,16 @@ fun PlayerScreen(
                                 true
                             }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
-                            if (!uiState.showControls) {
+                            if (!uiState.showControls && keyEvent.nativeKeyEvent.repeatCount > 0) {
+                                // Still holding the press that put the controls away.
+                                true
+                            } else if (containerHasFocus && uiState.showControls ||
+                                viewModel.isDismissRightAfterPauseClear()
+                            ) {
+                                // Down puts the controls away, even before the bar has taken focus.
+                                viewModel.hideControls()
+                                true
+                            } else if (!uiState.showControls) {
                                 if (uiState.pendingPreviewSeekPosition != null) {
                                     viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
                                 }
@@ -1124,6 +1140,7 @@ fun PlayerScreen(
         var subtitleControlsClearancePx by remember { mutableFloatStateOf(0f) }
         var progressBarSubtitleClearancePx by remember { mutableFloatStateOf(0f) }
         var controlsTitleRightPx by remember { mutableFloatStateOf(0f) }
+        var controlsIconsLeftPx by remember { mutableFloatStateOf(0f) }
         var subtitleTextMetrics by remember { mutableStateOf<SubtitleTextMetrics?>(null) }
         val skipClearancePx = remember { mutableFloatStateOf(0f) }
         var postPlayClearancePx by remember { mutableFloatStateOf(0f) }
@@ -1172,6 +1189,7 @@ fun PlayerScreen(
                 subtitleControlsClearancePx = 0f
                 progressBarSubtitleClearancePx = 0f
                 controlsTitleRightPx = 0f
+                controlsIconsLeftPx = 0f
             }
         }
         val fallbackSubtitleLiftPx = with(LocalDensity.current) { SUBTITLE_CONTROLS_LIFT.toPx() }
@@ -1232,6 +1250,7 @@ fun PlayerScreen(
                     subtitleControlsClearancePx = subtitleControlsClearancePx,
                     progressBarSubtitleClearancePx = progressBarSubtitleClearancePx,
                     controlsTitleRightPx = controlsTitleRightPx,
+                    controlsIconsLeftPx = controlsIconsLeftPx,
                     fallbackSubtitleLiftPx = fallbackSubtitleLiftPx,
                     skipButtonActuallyVisible = skipButtonActuallyVisible,
                     skipClearancePx = skipClearancePx,
@@ -1644,10 +1663,11 @@ fun PlayerScreen(
                 onSubtitleClearanceChanged = {
                     if (latestPlayerControlsVisible) subtitleControlsClearancePx = it
                 },
-                onSubtitleTitleBoundsChanged = { progressBarClearance, titleRight ->
+                onSubtitleControlBoundsChanged = { progressBarClearance, titleRight, iconsLeft ->
                     if (latestPlayerControlsVisible) {
                         progressBarSubtitleClearancePx = progressBarClearance
                         controlsTitleRightPx = titleRight
+                        controlsIconsLeftPx = iconsLeft
                     }
                 },
                 playPauseFocusRequester = playPauseFocusRequester,
@@ -2623,6 +2643,7 @@ private fun SubtitleLiftEffect(
     subtitleControlsClearancePx: Float,
     progressBarSubtitleClearancePx: Float,
     controlsTitleRightPx: Float,
+    controlsIconsLeftPx: Float,
     fallbackSubtitleLiftPx: Float,
     skipButtonActuallyVisible: Boolean,
     skipClearancePx: FloatState,
@@ -2634,7 +2655,6 @@ private fun SubtitleLiftEffect(
 ) {
     val latestOnSubtitleLiftChanged by rememberUpdatedState(onSubtitleLiftChanged)
     val subtitleCueState by viewModel.controller.subtitleCueTracker.state.collectAsState()
-    val prescannedSubtitleTexts by viewModel.controller.subtitleCueTracker.prescannedTexts.collectAsState()
     val styledSubtitleTypeface = rememberSubtitleTypeface(renderedSubtitleStyle.fontId)
     val measuredSubtitleTextMetrics = remember(
         subtitleTextMetrics,
@@ -2646,38 +2666,26 @@ private fun SubtitleLiftEffect(
         }
     }
     val subtitleWidthKey = listOf(selectedSubtitleTrackIndex, selectedAddonSubtitle, measuredSubtitleTextMetrics)
-    var widestSubtitleBlockPx by remember(subtitleWidthKey) { mutableStateOf<Float?>(null) }
+    // Only the line on screen matters: the hold below keeps the lift from dropping while the controls stay up.
     val subtitleMeasurePaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
-    LaunchedEffect(subtitleWidthKey, prescannedSubtitleTexts) {
-        val metrics = measuredSubtitleTextMetrics ?: return@LaunchedEffect
-        val texts = prescannedSubtitleTexts
-        val widest = withContext(Dispatchers.Default) {
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            texts.maxOfOrNull { measureSubtitleBlockPx(paint, it, metrics) }
-        } ?: return@LaunchedEffect
-        widestSubtitleBlockPx = maxOf(widestSubtitleBlockPx ?: 0f, widest)
-    }
-    LaunchedEffect(subtitleWidthKey, subtitleCueState) {
-        val metrics = measuredSubtitleTextMetrics ?: return@LaunchedEffect
-        if (!subtitleCueState.visible) return@LaunchedEffect
-        val width = if (subtitleCueState.hasBitmap) {
-            Float.MAX_VALUE
-        } else {
-            measureSubtitleBlockPx(subtitleMeasurePaint, subtitleCueState.text, metrics)
-        }
-        widestSubtitleBlockPx = maxOf(widestSubtitleBlockPx ?: 0f, width)
+    val subtitleBlockPx = remember(subtitleWidthKey, subtitleCueState) {
+        measuredSubtitleTextMetrics
+            ?.takeIf { subtitleCueState.visible && !subtitleCueState.hasBitmap }
+            ?.let { measureSubtitleBlockPx(subtitleMeasurePaint, subtitleCueState.text, it) }
     }
     val subtitleTitleMarginPx = with(LocalDensity.current) { SUBTITLE_TITLE_MARGIN.toPx() }
-    val subtitleClearsControlsTitle = measuredSubtitleTextMetrics?.let {
-        subtitleClearsTitle(widestSubtitleBlockPx, it.centerXPx, controlsTitleRightPx, subtitleTitleMarginPx)
+    val subtitleFitsBesideControls = measuredSubtitleTextMetrics?.let {
+        subtitleFitsBesideControls(
+            subtitleBlockPx, it.centerXPx, controlsTitleRightPx, controlsIconsLeftPx, subtitleTitleMarginPx
+        )
     } == true
     val effectiveControlsClearancePx = effectiveSubtitleControlsClearancePx(
         fullClearancePx = subtitleControlsClearancePx,
         progressBarClearancePx = progressBarSubtitleClearancePx,
-        clearsTitle = subtitleClearsControlsTitle
+        fitsBesideControls = subtitleFitsBesideControls
     )
     var heldControlsClearancePx by remember { mutableFloatStateOf(0f) }
-    val controlsClearanceMeasured = playerControlsVisible && subtitleControlsClearancePx > 0f
+    val controlsClearanceMeasured = playerControlsVisible && subtitleControlsClearancePx > 0f && controlsIconsLeftPx > 0f
     LaunchedEffect(controlsClearanceMeasured, effectiveControlsClearancePx) {
         heldControlsClearancePx = if (controlsClearanceMeasured) {
             maxOf(heldControlsClearancePx, effectiveControlsClearancePx)
@@ -3009,15 +3017,13 @@ private fun PlayerControlsOverlay(
     skipButtonVisible: Boolean = false,
     subtitleReportingActive: Boolean = true,
     onSubtitleClearanceChanged: (Float) -> Unit = {},
-    onSubtitleTitleBoundsChanged: (Float, Float) -> Unit = { _, _ -> }
+    onSubtitleControlBoundsChanged: (Float, Float, Float) -> Unit = { _, _, _ -> }
 ) {
     val density = LocalDensity.current
     val clearanceOffsetPx = with(density) { (NuvioTheme.spacing.xl - SUBTITLE_CONTROLS_GAP).toPx() }
     val subtitleGapPx = with(density) { SUBTITLE_CONTROLS_GAP.toPx() }
-    // Subtitles lift above the whole icon row, not just the seek bar.
-    val buttonRowClearancePx = with(density) { (NuvioTheme.spacing.xxxl + NuvioTheme.spacing.md).toPx() }
     val latestClearanceCallback by rememberUpdatedState(onSubtitleClearanceChanged)
-    val latestTitleBoundsCallback by rememberUpdatedState(onSubtitleTitleBoundsChanged)
+    val latestControlBoundsCallback by rememberUpdatedState(onSubtitleControlBoundsChanged)
     val titleRights = remember { mutableStateMapOf<String, Float>() }
     var progressBarClearancePx by remember { mutableFloatStateOf(0f) }
     val titleRightPx = titleRights.values.maxOrNull() ?: 0f
@@ -3025,8 +3031,9 @@ private fun PlayerControlsOverlay(
     LaunchedEffect(subtitleReportingActive, controlsClearancePx) {
         if (subtitleReportingActive && controlsClearancePx > 0f) latestClearanceCallback(controlsClearancePx)
     }
-    LaunchedEffect(subtitleReportingActive, progressBarClearancePx, titleRightPx) {
-        if (subtitleReportingActive) latestTitleBoundsCallback(progressBarClearancePx, titleRightPx)
+    var iconsLeftPx by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(subtitleReportingActive, progressBarClearancePx, titleRightPx, iconsLeftPx) {
+        if (subtitleReportingActive) latestControlBoundsCallback(progressBarClearancePx, titleRightPx, iconsLeftPx)
     }
     val customPlayPainter = rememberRawSvgPainter(R.raw.ic_player_play)
     val customPausePainter = rememberRawSvgPainter(R.raw.ic_player_pause)
@@ -3081,75 +3088,78 @@ private fun PlayerControlsOverlay(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.Bottom
             ) {
-                // Left: the styled title (logo, else text) on the same row as the buttons.
+                // Left: the channel title for live only. For VOD it covered the picture and pushed subtitles up;
+                // the pause details screen shows it.
                 AnimatedVisibility(
                     modifier = Modifier.weight(1f).padding(end = NuvioTheme.spacing.md),
-                    visible = !skipIntroVisible,
+                    visible = !skipIntroVisible && (isLivePlayback || playerBadges.isNotEmpty()),
                     enter = fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
                     exit = fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.fast))
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        val displayName = if (uiState.currentSeason != null && uiState.currentEpisode != null) {
-                            uiState.contentName ?: uiState.title
-                        } else {
-                            uiState.title
-                        }
-
-                        val titleLogo = uiState.logo
-                        var titleLogoFailed by remember(titleLogo) { mutableStateOf(false) }
-                        if (!titleLogo.isNullOrBlank() && !titleLogoFailed) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(titleLogo)
-                                    .memoryCacheKey(titleLogo)
-                                    .crossfade(true)
-                                    .build(),
-                                contentDescription = displayName,
-                                contentScale = ContentScale.Fit,
-                                alignment = Alignment.BottomStart,
-                                modifier = Modifier
-                                    .height(64.dp)
-                                    .widthIn(max = 360.dp)
-                                    .reportRightEdge("name", titleRights),
-                                onError = { titleLogoFailed = true }
-                            )
-                        } else {
-                            Text(
-                                text = displayName,
-                                modifier = Modifier.reportRightEdge("name", titleRights),
-                                style = MaterialTheme.typography.headlineLarge.copy(shadow = PLAYER_CONTROLS_TEXT_SHADOW),
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        if (uiState.currentSeason != null && uiState.currentEpisode != null) {
-                            val seasonEpisodeCode = stringResource(
-                                R.string.season_episode_format,
-                                uiState.currentSeason,
-                                uiState.currentEpisode
-                            )
-                            val appContext = LocalContext.current
-                            val localizedEpisodeTitle = uiState.currentEpisodeTitle
-                                ?.takeIf { it.isNotBlank() }
-                                ?.localizeEpisodeTitle(appContext)
-                            val episodeInfo = if (localizedEpisodeTitle != null) {
-                                "$seasonEpisodeCode • $localizedEpisodeTitle"
+                        if (isLivePlayback) {
+                            val displayName = if (uiState.currentSeason != null && uiState.currentEpisode != null) {
+                                uiState.contentName ?: uiState.title
                             } else {
-                                seasonEpisodeCode
+                                uiState.title
                             }
-                            Text(
-                                text = episodeInfo,
-                                modifier = Modifier.reportRightEdge("episode", titleRights),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    textDirection = (localizedEpisodeTitle ?: seasonEpisodeCode).contentTextDirection(),
-                                    shadow = PLAYER_CONTROLS_TEXT_SHADOW
-                                ),
-                                color = Color.White.copy(alpha = 0.9f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+
+                            val titleLogo = uiState.logo
+                            var titleLogoFailed by remember(titleLogo) { mutableStateOf(false) }
+                            if (!titleLogo.isNullOrBlank() && !titleLogoFailed) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(titleLogo)
+                                        .memoryCacheKey(titleLogo)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = displayName,
+                                    contentScale = ContentScale.Fit,
+                                    alignment = Alignment.BottomStart,
+                                    modifier = Modifier
+                                        .height(64.dp)
+                                        .widthIn(max = 360.dp)
+                                        .reportRightEdge("name", titleRights),
+                                    onError = { titleLogoFailed = true }
+                                )
+                            } else {
+                                Text(
+                                    text = displayName,
+                                    modifier = Modifier.reportRightEdge("name", titleRights),
+                                    style = MaterialTheme.typography.headlineLarge.copy(shadow = PLAYER_CONTROLS_TEXT_SHADOW),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (uiState.currentSeason != null && uiState.currentEpisode != null) {
+                                val seasonEpisodeCode = stringResource(
+                                    R.string.season_episode_format,
+                                    uiState.currentSeason,
+                                    uiState.currentEpisode
+                                )
+                                val appContext = LocalContext.current
+                                val localizedEpisodeTitle = uiState.currentEpisodeTitle
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.localizeEpisodeTitle(appContext)
+                                val episodeInfo = if (localizedEpisodeTitle != null) {
+                                    "$seasonEpisodeCode • $localizedEpisodeTitle"
+                                } else {
+                                    seasonEpisodeCode
+                                }
+                                Text(
+                                    text = episodeInfo,
+                                    modifier = Modifier.reportRightEdge("episode", titleRights),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        textDirection = (localizedEpisodeTitle ?: seasonEpisodeCode).contentTextDirection(),
+                                        shadow = PLAYER_CONTROLS_TEXT_SHADOW
+                                    ),
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
                         if (playerBadges.isNotEmpty()) {
@@ -3161,7 +3171,7 @@ private fun PlayerControlsOverlay(
                             )
                         }
 
-                        if (!uiState.releaseYear.isNullOrBlank()) {
+                        if (isLivePlayback && !uiState.releaseYear.isNullOrBlank()) {
                             Text(
                                 text = uiState.releaseYear.orEmpty(),
                                 modifier = Modifier.reportRightEdge("year", titleRights),
@@ -3174,6 +3184,7 @@ private fun PlayerControlsOverlay(
 
                 // Right side: tracks, sources, episodes and the rest, as in Stremio Origin.
                 Row(
+                    modifier = Modifier.onGloballyPositioned { iconsLeftPx = it.boundsInRoot().left },
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -3432,7 +3443,7 @@ private fun PlayerControlsOverlay(
                                 val rootHeight = coordinates.findRootCoordinates().size.height
                                 if (rootHeight > 0) {
                                     progressBarClearancePx =
-                                        (rootHeight - coordinates.boundsInRoot().top + subtitleGapPx + buttonRowClearancePx).coerceAtLeast(0f)
+                                        (rootHeight - coordinates.boundsInRoot().top + subtitleGapPx).coerceAtLeast(0f)
                                 }
                             }
                     ) {

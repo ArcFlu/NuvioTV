@@ -418,9 +418,9 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
             }
 
             if (!settings.pauseOverlayEnabled) {
-                cancelPauseOverlay()
+                _uiState.update { it.copy(showPauseOverlay = false) }
             } else if (!_uiState.value.isPlaying &&
-                !_uiState.value.showPauseOverlay && pauseOverlayJob == null &&
+                !_uiState.value.showPauseOverlay && pauseOverlayJob == null && !pauseFrameHeld &&
                 userPausedManually && hasRenderedFirstFrame
             ) {
                 schedulePauseOverlay()
