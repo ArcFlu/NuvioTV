@@ -280,6 +280,8 @@ class PlayerViewModel @Inject constructor(
         controller.hideControls()
     }
 
+    fun isPausedByViewer(): Boolean = isPausedByViewer(uiState.value.isPlaying, controller.userPausedManually)
+
     fun isDismissRightAfterPauseClear(): Boolean =
         isDismissRightAfterPauseClear(controller.pauseControlsClearedAtMs, android.os.SystemClock.elapsedRealtime())
 

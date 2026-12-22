@@ -441,7 +441,7 @@ fun PlayerScreen(
             }
             hideControlsAfterStreamInfo = false
         } else if (uiState.showPauseOverlay) {
-            viewModel.hideControls()
+            exitPlayer()
         } else if (uiState.showMoreDialog) {
             focusPlayAfterMoreBack = true
             viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
@@ -476,13 +476,14 @@ fun PlayerScreen(
             } else {
                 runCatching { containerFocusRequester.requestFocus() }
             }
+        } else if (viewModel.isPausedByViewer() && uiState.postPlayMode !is PostPlayMode.StillWatching) {
+            // Down clears the paused picture, so Back means leave. Open menus were closed above.
+            exitPlayer()
         } else if (skipButtonActuallyVisible && !uiState.showControls) {
             viewModel.onEvent(PlayerEvent.OnDismissSkipIntro)
         } else if (uiState.postPlayMode is PostPlayMode.StillWatching) {
             viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt)
         } else if (uiState.showControls) {
-            viewModel.hideControls()
-        } else if (viewModel.isDismissRightAfterPauseClear()) {
             viewModel.hideControls()
         } else {
             exitPlayer()
@@ -959,7 +960,8 @@ fun PlayerScreen(
                 }
 
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                    if (uiState.showPauseOverlay) {
+                    // Back is left to the back handler, which exits.
+                    if (uiState.showPauseOverlay && keyEvent.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_BACK) {
                         when (keyEvent.nativeKeyEvent.keyCode) {
                             KeyEvent.KEYCODE_DPAD_CENTER,
                             KeyEvent.KEYCODE_ENTER,
@@ -973,8 +975,7 @@ fun PlayerScreen(
                             KeyEvent.KEYCODE_MEDIA_STOP -> {
                             }
                             // Straight back to the picture, with no controls over it.
-                            KeyEvent.KEYCODE_DPAD_DOWN,
-                            KeyEvent.KEYCODE_BACK -> viewModel.hideControls()
+                            KeyEvent.KEYCODE_DPAD_DOWN -> viewModel.hideControls()
                             else -> {
                                 viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
                             }
