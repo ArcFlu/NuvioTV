@@ -1111,7 +1111,7 @@ private class AutoSyncRunUi(
     fun onFinished(finalApplied: AutoSyncProgressiveProposal, state: AutoSyncState) {
         val finalSubtitle = resolveSubtitle(finalApplied)
         if (finalSubtitle != null && finalApplied.candidateKey != originalKey) {
-            controller.rememberAddonSubtitleSelection(finalSubtitle)
+            controller.rememberAddonSubtitleSelection(finalSubtitle, chosenByViewer = false)
         }
         markStatusIfChanged(finalApplied.subtitleUrl, state)
     }

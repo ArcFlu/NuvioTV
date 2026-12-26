@@ -15,6 +15,8 @@ data class SubtitleItemDto(
     @Json(name = "lang") val lang: String? = null,
     @Json(name = "language") val language: String? = null,
     @Json(name = "label") val label: String? = null,
-    @Json(name = "headers") val headers: Map<String, String>? = null
+    @Json(name = "headers") val headers: Map<String, String>? = null,
+    @Json(name = "subtitleFileName") val subtitleFileName: String? = null,
+    @Json(name = "movieReleaseName") val movieReleaseName: String? = null
 )
 

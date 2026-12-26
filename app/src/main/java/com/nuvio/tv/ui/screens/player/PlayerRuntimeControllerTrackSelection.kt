@@ -706,7 +706,8 @@ internal fun PlayerRuntimeController.attachAddonSubtitleViaMediaReload(subtitle:
 }
 
 
-internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Subtitle) {
+/** [chosenByViewer] is false when AutoSync swapped the subtitle: the viewer's pick for the series stays saved. */
+internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Subtitle, chosenByViewer: Boolean = true) {
     logSwitchTrace(
         stage = "user-remember-subtitle-addon",
         message = "addonId=${subtitle.id} addonLang=${subtitle.lang} addonName=${subtitle.addonName}"
@@ -715,7 +716,8 @@ internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Su
         id = subtitle.id,
         url = subtitle.url,
         language = PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang),
-        addonName = subtitle.addonName
+        addonName = subtitle.addonName,
+        releaseName = subtitle.releaseHint
     )
     val basePreference = currentTrackPreferenceForPersistence()
     isUserExplicitSubtitleSelection = true
@@ -735,8 +737,11 @@ internal fun PlayerRuntimeController.rememberAddonSubtitleSelection(subtitle: Su
             selection = rememberedSelection
         )
     rememberedTrackPreference =
-        basePreference
-            .copy(subtitle = rememberedSelection)
+        if (!chosenByViewer && basePreference.subtitle is PlayerRuntimeController.RememberedSubtitleSelection.Addon) {
+            basePreference
+        } else {
+            basePreference.copy(subtitle = rememberedSelection)
+        }
     persistTrackPreference()
 }
 
@@ -744,7 +749,8 @@ private fun PlayerRuntimeController.currentTrackPreferenceForPersistence(): Play
     // A restored selection is cleared from persistedTrackPreference once applied, so a later
     // save (e.g. AutoSync resetting the delay) must fall back to the loaded snapshot instead,
     // or it would overwrite the stored subtitle with nothing.
-    return rememberedTrackPreference
+    // An episode with no matching subtitle has none remembered; that must not erase the series pick either.
+    return rememberedTrackPreference?.let { it.copy(subtitle = it.subtitle ?: loadedTrackPreference?.subtitle) }
         ?: loadedTrackPreference
         ?: persistedTrackPreference
         ?: PlayerRuntimeController.TrackPreference()
@@ -778,6 +784,7 @@ internal fun PlayerRuntimeController.persistTrackPreference() {
         addonSubtitleId = (subtitle as? PlayerRuntimeController.RememberedSubtitleSelection.Addon)?.id,
         addonSubtitleUrl = (subtitle as? PlayerRuntimeController.RememberedSubtitleSelection.Addon)?.url,
         addonSubtitleAddonName = (subtitle as? PlayerRuntimeController.RememberedSubtitleSelection.Addon)?.addonName,
+        addonSubtitleReleaseName = (subtitle as? PlayerRuntimeController.RememberedSubtitleSelection.Addon)?.releaseName,
         audioLanguage = audio?.language,
         audioName = audio?.name,
         audioTrackId = audio?.trackId
