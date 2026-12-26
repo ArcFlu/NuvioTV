@@ -212,6 +212,10 @@ private const val PLAYER_CONTROLS_FADE_DURATION_MS = 200
 // Control-bar transparency: a light, short bottom scrim and translucent tracks so the video shows through.
 private val PLAYER_CONTROLS_SCRIM_HEIGHT = 130.dp
 private val COMPACT_CONTROL_SIZE = 36.dp
+// The glow fades out just past the icon; the label under it starts below the glow and ends clear of the screen edge.
+private const val CONTROL_GLOW_RADIUS_RATIO = 0.42f
+private val COMPACT_LABEL_GAP = 22.dp
+private val VOD_CONTROLS_BOTTOM_PADDING = 34.dp
 private const val PLAYER_CONTROLS_SCRIM_MAX_ALPHA = 0.35f
 private const val PLAYER_SEEK_TRACK_ALPHA = 0.28f
 private const val PLAYER_SEEK_TRACK_FOCUSED_ALPHA = 0.36f
@@ -1231,14 +1235,19 @@ fun PlayerScreen(
             !postPlayRecommendationState.isTrailerPlaying &&
             (!postPlayRecommendationState.isVisible || !postPlayRecommendationState.hasAutoPlayedTrailer)
         ) {
-            LaunchedEffect(postPlayRecommendationState.isVisible) {
+            LaunchedEffect(postPlayRecommendationState.isVisible, uiState.showPauseOverlay) {
                 val playerView = viewModel.controller.exoPlayerView
-                val vis = if (postPlayRecommendationState.isVisible) {
-                    android.view.View.GONE
-                } else {
-                    android.view.View.VISIBLE
+                val vis = when {
+                    postPlayRecommendationState.isVisible -> android.view.View.GONE
+                    // A dimmed line under the pause details reads as a glitch; any key brings it back.
+                    uiState.showPauseOverlay -> android.view.View.INVISIBLE
+                    else -> android.view.View.VISIBLE
                 }
                 playerView?.subtitleView?.visibility = vis
+                // The libass layer is slid away, not removed: while paused it would not be drawn again.
+                playerView?.findViewById<android.view.View>(R.id.libass_overlay_container_gl)?.let {
+                    it.translationX = if (uiState.showPauseOverlay) it.width.toFloat() else 0f
+                }
             }
 
             Box(modifier = playerSurfaceModifier) {
@@ -1309,7 +1318,7 @@ fun PlayerScreen(
                     }
                 }
 
-                if (!postPlayRecommendationState.isVisible) {
+                if (!postPlayRecommendationState.isVisible && !uiState.showPauseOverlay) {
                     val fallbackSubtitleTextSizePx = with(LocalDensity.current) {
                         (SUBTITLE_BASE_TEXT_SP * renderedSubtitleStyle.size / 100f).sp.toPx()
                     }
@@ -1433,6 +1442,17 @@ fun PlayerScreen(
             showClock = !uiState.isLive,
             timeline = viewModel.playbackTimeline,
             playbackSpeed = uiState.playbackSpeed,
+            progressBar = if (uiState.isLive) {
+                null
+            } else {
+                {
+                    SeekOverlayHost(
+                        viewModel = viewModel,
+                        chapters = uiState.chapters,
+                        showChapterTitle = false
+                    )
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2.5f)
@@ -1529,7 +1549,7 @@ fun PlayerScreen(
         }
 
         val skipButtonBottomPaddingState = animateDpAsState(
-            targetValue = if (uiState.showControls) 100.dp else 30.dp,
+            targetValue = if (uiState.showControls) 110.dp else 30.dp,
             animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast),
             label = "skipButtonBottomPadding"
         )
@@ -1597,7 +1617,7 @@ fun PlayerScreen(
             onDismissStillWatching = { viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 26.dp, bottom = if (uiState.showControls) 100.dp else 30.dp)
+                .padding(end = 26.dp, bottom = if (uiState.showControls) 110.dp else 30.dp)
                 .zIndex(2.1f)
                 .then(playerControlsDim)
                 .reportSubtitleClearance(subtitleClearanceGapPx) { postPlayClearancePx = it },
@@ -3340,7 +3360,12 @@ private fun PlayerControlsOverlay(
                         controlsClearancePx = (rootHeight - top - clearanceOffsetPx).coerceAtLeast(0f)
                     }
                 }
-                .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl)
+                .padding(
+                start = NuvioTheme.spacing.xxl,
+                end = NuvioTheme.spacing.xxl,
+                top = NuvioTheme.spacing.xl,
+                bottom = if (isLivePlayback) NuvioTheme.spacing.xl else VOD_CONTROLS_BOTTOM_PADDING
+            )
         ) {
             val skipIntroVisible = uiState.activeSkipInterval != null
 
@@ -3723,7 +3748,7 @@ private fun ControlButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val labelGapPx = with(density) { 14.dp.roundToPx() }
+    val labelGapPx = with(density) { (if (compact) COMPACT_LABEL_GAP else 14.dp).roundToPx() }
     // Keeps the label inside the screen: a button near an edge would otherwise push it out of bounds.
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
     val labelEdgeMarginPx = with(density) { 24.dp.roundToPx() }
@@ -3769,8 +3794,9 @@ private fun ControlButton(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(glowColor.copy(alpha = 0.34f * focusAnim), Color.Transparent),
-                            radius = this.size.minDimension * 0.85f
-                        )
+                            radius = this.size.minDimension * CONTROL_GLOW_RADIUS_RATIO
+                        ),
+                        radius = this.size.minDimension * CONTROL_GLOW_RADIUS_RATIO
                     )
                 }
             },
@@ -3808,6 +3834,7 @@ private fun ControlButton(
                 Text(
                     text = label,
                     style = NuvioTheme.textStyles.metadata.copy(
+                        lineHeight = NuvioTheme.textStyles.metadata.fontSize * 1.2f,
                         shadow = Shadow(Color.Black.copy(alpha = PLAYER_LABEL_SHADOW_ALPHA), Offset(0f, 1f), 6f)
                     ),
                     color = Color.White,
@@ -4163,7 +4190,12 @@ private fun SeekOverlayHost(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl)
+            .padding(
+                start = NuvioTheme.spacing.xxl,
+                end = NuvioTheme.spacing.xxl,
+                top = NuvioTheme.spacing.xl,
+                bottom = VOD_CONTROLS_BOTTOM_PADDING
+            )
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             PlayerControlsProgressBarHost(
