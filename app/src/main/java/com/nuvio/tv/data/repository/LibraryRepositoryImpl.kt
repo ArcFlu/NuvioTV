@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import com.nuvio.tv.domain.model.WatchProgress
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -271,6 +272,40 @@ class LibraryRepositoryImpl @Inject constructor(
         }
         triggerRemoteSync(profileId)
         return TrackingMembershipApplyResult(addedStatus = addedStatus)
+    }
+
+    override suspend fun saveFromPlayback(progress: WatchProgress, profileId: Int) {
+        if (profileId != profileManager.activeProfileId.value) return
+        if (sourceMode.first().providerId != null) return
+        val item = progress.toPlaybackLibraryInput() ?: return
+        if (libraryPreferences.containsItem(item.itemId, item.itemType, profileId)) return
+        withAddonLibraryEvent(item) {
+            val savedItem = item.toSavedLibraryItem()
+            val status = initialStatus(savedItem, profileId)
+            libraryPreferences.addItem(savedItem.copy(status = status), profileId)
+            triggerRemoteSync(profileId)
+            TrackingMembershipApplyResult(addedStatus = status)
+        }
+    }
+
+    private fun WatchProgress.toPlaybackLibraryInput(): LibraryEntryInput? {
+        if (contentId.isBlank() || name.isBlank() || ServerItemRef.isServerId(contentId)) return null
+        // Cloud files and live channels are not library titles; "tv" is a show only with an episode.
+        val isEpisode = season != null && episode != null
+        val isTitle = when (contentType.lowercase()) {
+            "movie", "series", "anime" -> true
+            "tv", "show" -> isEpisode
+            else -> false
+        }
+        if (!isTitle) return null
+        return LibraryEntryInput(
+            itemId = contentId,
+            itemType = contentType,
+            title = name,
+            poster = poster,
+            background = backdrop,
+            logo = logo
+        )
     }
 
     private suspend fun initialStatus(item: SavedLibraryItem, profileId: Int): TrackingListStatus =

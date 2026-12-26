@@ -198,6 +198,7 @@ internal fun resolveExternalNextEpisodeSnapshot(
 class ExternalPlaybackTracker @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val watchProgressRepository: WatchProgressRepository,
+    private val libraryRepository: com.nuvio.tv.domain.repository.LibraryRepository,
     private val trackingScrobbleCoordinator: TrackingScrobbleCoordinator,
     private val addonEventDispatcher: AddonEventDispatcher,
     private val metaRepository: MetaRepository,
@@ -1537,6 +1538,7 @@ class ExternalPlaybackTracker @Inject constructor(
                 "progressPct=${progress.progressPercentage}, isInProgress=${progress.isInProgress()}")
             try {
                 watchProgressRepository.saveProgress(progress, metadata.profileId)
+                libraryRepository.saveFromPlayback(progress, metadata.profileId)
             } catch (error: IOException) {
                 Log.w(TAG, "Watch progress could not be saved", error)
             }

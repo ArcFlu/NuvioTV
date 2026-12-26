@@ -8,6 +8,7 @@ import com.nuvio.tv.domain.model.LibraryStatusChange
 import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.domain.model.ListMembershipSnapshot
 import com.nuvio.tv.domain.model.LibraryListPrivacy
+import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.core.tracking.LibraryMembershipLookup
 import com.nuvio.tv.core.tracking.TrackingMembershipApplyResult
 import com.nuvio.tv.core.tracking.libraryMembershipLookupOf
@@ -31,6 +32,9 @@ interface LibraryRepository {
         item: LibraryEntryInput,
         confirmedRemovalProviders: Set<TrackingProviderId> = emptySet()
     ): TrackingMembershipApplyResult
+
+    /** Adds what is being played to the local library, once. Tracker-backed libraries are never written to. */
+    suspend fun saveFromPlayback(progress: WatchProgress, profileId: Int)
     suspend fun getMembershipSnapshot(item: LibraryEntryInput): ListMembershipSnapshot
     suspend fun applyMembershipChanges(
         item: LibraryEntryInput,

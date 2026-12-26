@@ -53,6 +53,7 @@ import javax.inject.Inject
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val watchProgressRepository: WatchProgressRepository,
+    private val libraryRepository: com.nuvio.tv.domain.repository.LibraryRepository,
     private val metaRepository: MetaRepository,
     private val streamRepository: StreamRepository,
     private val addonRepository: AddonRepository,
@@ -118,6 +119,7 @@ class PlayerViewModel @Inject constructor(
     internal val controller = PlayerRuntimeController(
         context = context,
         watchProgressRepository = watchProgressRepository,
+        libraryRepository = libraryRepository,
         metaRepository = metaRepository,
         streamRepository = streamRepository,
         addonRepository = addonRepository,

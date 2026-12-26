@@ -1062,6 +1062,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
                 )
                 runCatching { tvRecommendationManager.updateSingleWatchNextProgram(normalizedProgress) }
             }
+            libraryRepository.saveFromPlayback(progress, profileId)
         } catch (error: IOException) {
             Log.w(PlayerRuntimeController.TAG, "Watch progress could not be saved", error)
         }

@@ -74,6 +74,7 @@ import java.util.concurrent.atomic.AtomicLong
 class PlayerRuntimeController(
     context: Context,
     internal val watchProgressRepository: WatchProgressRepository,
+    internal val libraryRepository: com.nuvio.tv.domain.repository.LibraryRepository,
     internal val metaRepository: MetaRepository,
     internal val streamRepository: StreamRepository,
     internal val addonRepository: AddonRepository,

@@ -229,6 +229,70 @@ class LibraryRepositoryTrackingTest {
         coVerify { libraryPreferences.addItem(match { it.id == "tt1" && it.status == TrackingListStatus.WATCHING }, 1) }
     }
 
+    @Test
+    fun `playing an unsaved show adds it to the local library once`() = runTest {
+        val preferences = mockk<LibraryPreferences>(relaxed = true)
+        val progress = playback()
+        coEvery { preferences.containsItem("tt1", "series", 1) } returnsMany listOf(false, true)
+        val repository = localRepository(preferences, listOf(progress))
+
+        repository.saveFromPlayback(progress, 1)
+        repository.saveFromPlayback(progress, 1)
+
+        coVerify(exactly = 1) {
+            preferences.addItem(match { it.id == "tt1" && it.name == "Show" && it.status == TrackingListStatus.WATCHING }, 1)
+        }
+    }
+
+    @Test
+    fun `playback never writes to a tracker library`() = runTest {
+        val preferences = mockk<LibraryPreferences>(relaxed = true)
+        val trakt = FakeLibraryProvider(TrackingProviderId.TRAKT, tab("trakt:watchlist", TrackingProviderId.TRAKT))
+        val repository = repository(MutableStateFlow(LibrarySourceMode.TRAKT), setOf(trakt), preferences)
+
+        repository.saveFromPlayback(playback(), 1)
+
+        assertEquals(0, trakt.applyCalls)
+        coVerify(exactly = 0) { preferences.addItem(any(), any()) }
+    }
+
+    @Test
+    fun `live channels cloud files and other profiles are not added on playback`() = runTest {
+        val preferences = mockk<LibraryPreferences>(relaxed = true)
+        coEvery { preferences.containsItem(any(), any(), any()) } returns false
+        val repository = localRepository(preferences, emptyList())
+
+        repository.saveFromPlayback(playback().copy(contentType = "channel"), 1)
+        repository.saveFromPlayback(playback().copy(contentType = "tv", season = null, episode = null), 1)
+        repository.saveFromPlayback(playback().copy(contentType = "cloud"), 1)
+        repository.saveFromPlayback(playback(), 2)
+
+        coVerify(exactly = 0) { preferences.addItem(any(), any()) }
+    }
+
+    private fun localRepository(preferences: LibraryPreferences, progress: List<WatchProgress>) = repository(
+        sourceMode = MutableStateFlow(LibrarySourceMode.LOCAL),
+        providers = setOf(FakeLibraryProvider(TrackingProviderId.TRAKT, tab("trakt:watchlist", TrackingProviderId.TRAKT))),
+        libraryPreferences = preferences,
+        progress = progress
+    )
+
+    private fun playback() = WatchProgress(
+        contentId = "tt1",
+        contentType = "series",
+        name = "Show",
+        poster = "poster",
+        backdrop = null,
+        logo = null,
+        videoId = "tt1:1:2",
+        season = 1,
+        episode = 2,
+        episodeTitle = null,
+        position = 500L,
+        duration = 1_000L,
+        lastWatched = 40L
+    )
+
     private fun repository(
         sourceMode: MutableStateFlow<LibrarySourceMode>,
         providers: Set<TrackingLibraryProvider>,
