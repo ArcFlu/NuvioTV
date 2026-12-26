@@ -398,6 +398,8 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
             skipButtonSec = skipButtonSecondsSetting, visibleForMs = nowMs - nextEpisodeCardShownAtMs
         )
         val handoffActive = nextEpisodeAutoPlayJob?.isActive == true
+        // Asked for with the button, usually far from the credits: the card window does not apply.
+        if (handoffActive && nextEpisodeRequestedByViewer) return
         if (!d.show) {
             // Sought back before the card window: take the card (and any started hand-off) away.
             nextEpisodeAutoPlayJob?.cancel()

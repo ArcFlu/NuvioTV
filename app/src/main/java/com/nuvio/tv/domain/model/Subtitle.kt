@@ -12,7 +12,9 @@ data class Subtitle(
     val addonLogo: String?,
     val isStreamProvided: Boolean = false,
     val headers: Map<String, String>? = null,
-    val label: String? = null
+    val label: String? = null,
+    /** File or release name from the add-on; unlike the id it stays recognisable across episodes. */
+    val releaseName: String? = null
 ) {
     fun getDisplayLanguage(): String = languageCodeToName(lang)
 

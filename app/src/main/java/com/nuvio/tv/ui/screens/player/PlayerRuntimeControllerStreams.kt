@@ -2088,8 +2088,11 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
     if (activeAutoPlay != null &&
         (activeAutoPlay.searching || activeAutoPlay.countdownSec != null)
     ) {
+        // Already on its way: a press cuts the countdown short.
+        if (userInitiated) nextEpisodeRequestedByViewer = true
         return
     }
+    nextEpisodeRequestedByViewer = userInitiated
 
     if (type.equals("cloud", ignoreCase = true)) {
         playNextCloudLibraryFile(nextVideo = nextVideo, userInitiated = userInitiated)
@@ -2401,6 +2404,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             if (streamToPlay != null) {
                 val sourceName = (streamToPlay.name?.takeIf { it.isNotBlank() } ?: streamToPlay.addonName).trim()
                 for (remaining in 3 downTo 1) {
+                    if (nextEpisodeRequestedByViewer) break
                     _uiState.update { current ->
                         val episodeForMode = current.nextEpisode ?: nextInfo
                         current.copy(
@@ -2424,7 +2428,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 switchToEpisodeStream(
                     stream = streamToPlay,
                     forcedTargetVideo = nextVideo,
-                    isAutoPlay = !userInitiated,
+                    isAutoPlay = !nextEpisodeRequestedByViewer,
                     fallbackStreams = StreamAutoPlaySelector.orderAddonStreams(
                         lastSuccessData.orEmpty(), sourceOrder, firstAddonName = watchedAddonName
                     ).flattenInSearchOrder(),

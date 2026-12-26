@@ -1180,13 +1180,15 @@ internal fun PlayerRuntimeController.applyPersistedTrackPreference(
         }
         is PlayerRuntimeController.RememberedSubtitleSelection.Addon -> {
             val state = _uiState.value
-            // Only restore addon subtitle on exact match (same addon + same track ID).
-            // Looser matches (same addon + same language, or any addon + same language)
-            // should NOT override the normal auto-selection logic which prefers embedded
-            // tracks over addon subtitles.
-            val addonMatch = state.addonSubtitles.firstOrNull { subtitle ->
-                subtitle.addonName == subtitleSelection.addonName && subtitle.id == subtitleSelection.id
-            }
+            // The viewer chose an add-on subtitle for this series, so stay with that add-on and
+            // language: the same release first, then the closest one.
+            val addonMatch = findSeriesSubtitle(
+                candidates = state.addonSubtitles,
+                remembered = subtitleSelection,
+                season = currentSeason,
+                episode = currentEpisode,
+                stillLoading = state.isLoadingAddonSubtitles
+            )
             if (addonMatch != null) {
                 logSwitchTrace(
                     stage = "restore-subtitle-addon",
@@ -1194,7 +1196,8 @@ internal fun PlayerRuntimeController.applyPersistedTrackPreference(
                 )
                 Log.d(
                     PlayerRuntimeController.TAG,
-                    "Restoring same-series addon subtitle lang=${addonMatch.lang} id=${addonMatch.id}"
+                    "Restoring same-series addon subtitle lang=${addonMatch.lang} id=${addonMatch.id} " +
+                        "release=${addonMatch.releaseHint} picked=${subtitleSelection.releaseName}"
                 )
                 autoSubtitleSelected = true
                 isUserExplicitSubtitleSelection = true

@@ -496,7 +496,7 @@ internal class AudioSyncFallback private constructor(
                 target.set(Target(url, cues, generation = 0L, mpvTrackId = current.mpvTrackId))
                 appliedModel = null
                 runtime._uiState.update { it.copy(selectedAddonSubtitle = subtitle, selectedSubtitleTrackIndex = -1) }
-                if (runtime.isUserExplicitSubtitleSelection) runtime.rememberAddonSubtitleSelection(subtitle)
+                if (runtime.isUserExplicitSubtitleSelection) runtime.rememberAddonSubtitleSelection(subtitle, chosenByViewer = false)
                 runtime.setSubtitleDelayMs(targetMs = 0, showOverlay = false)
                 controller.startSession(url, cues)
                 return@launch
@@ -514,7 +514,7 @@ internal class AudioSyncFallback private constructor(
             appliedModel = null
             runtime._uiState.update { it.copy(selectedAddonSubtitle = subtitle, selectedSubtitleTrackIndex = -1) }
             // Saved only over a subtitle the user chose, as AutoSync does.
-            if (runtime.isUserExplicitSubtitleSelection) runtime.rememberAddonSubtitleSelection(subtitle)
+            if (runtime.isUserExplicitSubtitleSelection) runtime.rememberAddonSubtitleSelection(subtitle, chosenByViewer = false)
             runtime.setSubtitleDelayMs(targetMs = 0, showOverlay = false)
             // The new session adopts the mapping the switch was decided with.
             controller.startSession(url, cues)
