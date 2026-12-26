@@ -160,7 +160,8 @@ class PlayerRuntimeController(
             val id: String,
             val url: String,
             val language: String,
-            val addonName: String
+            val addonName: String,
+            val releaseName: String? = null
         ) : RememberedSubtitleSelection()
     }
 

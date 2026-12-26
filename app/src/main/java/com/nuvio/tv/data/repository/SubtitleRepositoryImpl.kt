@@ -202,7 +202,8 @@ class SubtitleRepositoryImpl @Inject constructor(
                             addonName = addon.displayName,
                             addonLogo = addon.logo,
                             headers = dto.headers,
-                            label = dto.label?.trim()?.takeIf { it.isNotBlank() }
+                            label = dto.label?.trim()?.takeIf { it.isNotBlank() },
+                            releaseName = (dto.subtitleFileName ?: dto.movieReleaseName)?.trim()?.takeIf { it.isNotBlank() }
                         )
                     } ?: emptyList()
                     
