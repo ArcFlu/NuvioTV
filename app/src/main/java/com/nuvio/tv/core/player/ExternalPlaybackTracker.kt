@@ -1538,7 +1538,10 @@ class ExternalPlaybackTracker @Inject constructor(
                 "progressPct=${progress.progressPercentage}, isInProgress=${progress.isInProgress()}")
             try {
                 watchProgressRepository.saveProgress(progress, metadata.profileId)
-                libraryRepository.saveFromPlayback(progress, metadata.profileId)
+                // Opening the player and backing straight out is not playback.
+                if (positionMs >= 1_000L || explicitPercent != null) {
+                    libraryRepository.saveFromPlayback(progress, metadata.profileId)
+                }
             } catch (error: IOException) {
                 Log.w(TAG, "Watch progress could not be saved", error)
             }
