@@ -136,6 +136,7 @@ internal class AudioSyncTracker(
     private var lastJointFrames = 0
     private var followRuns = 0
     private var pendingJump: SubtitleAudioAligner.Estimate? = null
+    private var pendingRecentJump: SubtitleAudioAligner.Estimate? = null
 
     /**
      * Whether the audio near the playhead has matched the active mapping since it was locked. A
@@ -172,6 +173,7 @@ internal class AudioSyncTracker(
         model = adopted
         provisionalModel = null
         pendingJump = null
+        pendingRecentJump = null
         // Found by recognition or remembered: trusted as if playback had confirmed it.
         liveConfirmed = true
         agreeingRuns = 0
@@ -508,6 +510,9 @@ internal class AudioSyncTracker(
         val segmentStartFrame = (segment.fromMediaMs / frameMs).toInt()
         val to = known.last + 1
 
+        // 0. The newest buffered audio alone shows a jump long before it outweighs the minutes before it.
+        recentJump(timeline, current, playbackPositionMs)?.let { return it }
+
         // 1. Look for a jump near the playhead (including buffered audio ahead of it, but not spots
         //    sampled far away).
         val playheadFrame = (playbackPositionMs / frameMs).toInt()
@@ -586,6 +591,50 @@ internal class AudioSyncTracker(
         val updated = SubtitleSyncModel(current.segments.dropLast(1) + segment.copy(shiftMs = refined.shiftMs))
         model = updated
         return Outcome.Refined(updated, refined)
+    }
+
+    /**
+     * A jump seen in only the last [RECENT_FRAMES] of audio, most of it still ahead of the playhead.
+     * So little audio matches by chance more easily than the wider check allows, so the new offset
+     * must be near the old one, beat it clearly on the same audio, and repeat on the next run.
+     */
+    private fun recentJump(timeline: SpeechTimeline, current: SubtitleSyncModel, playbackPositionMs: Long): Outcome? {
+        val pending = pendingRecentJump
+        pendingRecentJump = null
+        if (!liveConfirmed) return null
+        val segment = current.segments.last()
+        val frameMs = SpeechTimeline.FRAME_DURATION_MS
+        val playheadFrame = (playbackPositionMs / frameMs).toInt()
+        val segmentStartFrame = (segment.fromMediaMs / frameMs).toInt()
+        // The audio buffered in one piece from the playhead, not spots sampled far away.
+        val buffered = timeline.firstStretch((playheadFrame - RECENT_FRAMES).coerceAtLeast(0), RECENT_JOIN_GAP_FRAMES) ?: return null
+        val to = minOf(buffered.last + 1, playheadFrame + LOCAL_AHEAD_FRAMES)
+        val from = maxOf(to - RECENT_FRAMES, segmentStartFrame, 0)
+        if (timeline.knownFramesIn(from, to) < RECENT_MIN_KNOWN_FRAMES) return null
+        val speech = SubtitleAudioAligner.prepare(
+            timeline.snapshot(from, to), from, segment.shiftMs - RECENT_RANGE_MS, segment.shiftMs + RECENT_RANGE_MS,
+        ) ?: return null
+        val scales = doubleArrayOf(segment.scale)
+        val fresh = speech.estimate(track, scales) ?: return null
+        if (fresh.atSearchEdge || abs(fresh.shiftMs - segment.shiftMs) <= JUMP_THRESHOLD_MS ||
+            fresh.cueCount < RECENT_MIN_CUES || fresh.speechSeconds < RECENT_MIN_SPEECH_SECONDS ||
+            fresh.peak < RECENT_MIN_PEAK || fresh.separation < RECENT_MIN_SEPARATION
+        ) return null
+        val held = speech.estimate(
+            track, scales, segment.shiftMs - STABLE_SHIFT_TOLERANCE_MS, segment.shiftMs + STABLE_SHIFT_TOLERANCE_MS,
+        ) ?: return null
+        if (fresh.peak - held.peak < RECENT_MIN_LEAD) return null
+        pendingRecentJump = fresh
+        if (pending == null || abs(pending.shiftMs - fresh.shiftMs) > STABLE_SHIFT_TOLERANCE_MS) return null
+        pendingRecentJump = null
+        val split = findChangePoint(
+            timeline, maxOf(segmentStartFrame, playheadFrame - LOCAL_BACK_FRAMES), to, segment, fresh.shiftMs,
+        ) ?: return null
+        pendingJump = null
+        val jumped = SubtitleSyncModel(current.segments + SubtitleSyncSegment(split, segment.scale, fresh.shiftMs))
+        model = jumped
+        lastEstimate = fresh
+        return Outcome.Jumped(jumped, fresh)
     }
 
     /**
@@ -690,6 +739,7 @@ internal class AudioSyncTracker(
         provisionalBlocked = true
         previousCandidate = null
         pendingJump = null
+        pendingRecentJump = null
         liveConfirmed = false
         lastJointFrames = 0
         agreeingRuns = 0
@@ -1250,6 +1300,15 @@ internal class AudioSyncTracker(
         private const val SEARCH_SKIP_MAX_PEAK = 0.15
         private val LOCAL_BACK_FRAMES = (180 * FRAMES_PER_SECOND).toInt()
         private val LOCAL_AHEAD_FRAMES = (180 * FRAMES_PER_SECOND).toInt()
+        private val RECENT_FRAMES = (45 * FRAMES_PER_SECOND).toInt()
+        private val RECENT_MIN_KNOWN_FRAMES = (40 * FRAMES_PER_SECOND).toInt()
+        private val RECENT_JOIN_GAP_FRAMES = (5 * FRAMES_PER_SECOND).toInt()
+        private const val RECENT_RANGE_MS = 15_000.0
+        private const val RECENT_MIN_CUES = 8
+        private const val RECENT_MIN_SPEECH_SECONDS = 8.0
+        private const val RECENT_MIN_PEAK = 0.45
+        private const val RECENT_MIN_SEPARATION = 0.15
+        private const val RECENT_MIN_LEAD = 0.25
         const val MAX_SHIFT_MS = 60_000.0
         private const val DISTANT_SHIFT_MS = MAX_SHIFT_MS / 2
         private val RATE_CHECK_MIN_FRAMES = (15 * 60 * FRAMES_PER_SECOND).toInt()

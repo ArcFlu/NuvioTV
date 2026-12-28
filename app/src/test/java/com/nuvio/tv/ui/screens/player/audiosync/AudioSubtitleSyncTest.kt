@@ -339,6 +339,57 @@ class AudioSubtitleSyncTest {
     }
 
     @Test
+    fun lateJumpIsFollowedWithinAMinuteWithAShortBuffer() {
+        val cues = syntheticCues(Random(51), durationMs = 32 * 60_000L)
+        val jumpMs = 1_440_000L
+        val early = speechFor(cues.filter { it.first < jumpMs }, SubtitleSyncSegment(0L, 1.0, -1_100.0), Random(52))
+        val late = speechFor(cues.filter { it.first >= jumpMs }, SubtitleSyncSegment(0L, 1.0, 3_800.0), Random(53))
+        val tracker = AudioSyncTracker(SubtitleSpeechTrack.fromCues(cues))
+        val live = SpeechTimeline()
+        val splitFrame = ((jumpMs + 1_300L) / SpeechTimeline.FRAME_DURATION_MS).toInt()
+        val known = late.knownRange()!!.last + 1
+        val before = early.snapshot(0, known)
+        val after = late.snapshot(0, known)
+        var copied = 0
+        var followedAtMs: Long? = null
+        for (positionMs in 0L..jumpMs + 60_000L step 8_000L) {
+            val horizon = minOf(known, ((positionMs + 50_000L) / SpeechTimeline.FRAME_DURATION_MS).toInt())
+            while (copied < horizon) {
+                val p = if (copied < splitFrame) before[copied] else after[copied]
+                if (!p.isNaN()) live.record(copied, p)
+                copied++
+            }
+            if (tracker.update(live, positionMs) is AudioSyncTracker.Outcome.Jumped) followedAtMs = positionMs
+        }
+        assertNotNull(followedAtMs, "jump not followed within a minute")
+        val model = assertNotNull(tracker.model)
+        assertEquals(2, model.segments.size)
+        assertTrue(abs(model.delayUsAt(600_000_000L) / 1_000.0 + 1_100.0) < 150.0, "before: $model")
+        assertTrue(abs(model.delayUsAt((jumpMs + 60_000L) * 1_000L) / 1_000.0 - 3_800.0) < 250.0, "after: $model")
+    }
+
+    @Test
+    fun steadyTimingNeverJumpsWithAShortBuffer() {
+        repeat(4) { seed ->
+            val cues = syntheticCues(Random(400 + seed), durationMs = 40 * 60_000L)
+            val full = speechFor(cues, SubtitleSyncSegment(0L, 1.0, 1_500.0), Random(500 + seed))
+            val all = full.snapshot(0, full.knownRange()!!.last + 1)
+            val tracker = AudioSyncTracker(SubtitleSpeechTrack.fromCues(cues))
+            val live = SpeechTimeline()
+            var copied = 0
+            for (positionMs in 0L..2_300_000L step 8_000L) {
+                val horizon = minOf(all.size, ((positionMs + 50_000L) / SpeechTimeline.FRAME_DURATION_MS).toInt())
+                while (copied < horizon) {
+                    if (!all[copied].isNaN()) live.record(copied, all[copied])
+                    copied++
+                }
+                val outcome = tracker.update(live, positionMs)
+                assertFalse(outcome is AudioSyncTracker.Outcome.Jumped, "seed $seed at ${positionMs}ms: $outcome")
+            }
+        }
+    }
+
+    @Test
     fun trackerAppliesEarlyEstimateWithinFirstMinute() {
         val cues = syntheticCues(Random(41), durationMs = 10 * 60_000L)
         val truth = SubtitleSyncSegment(0L, 1.0, 2_600.0)
