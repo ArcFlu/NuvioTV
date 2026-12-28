@@ -1193,7 +1193,6 @@ internal class AudioSubtitleSyncController(
     }
 
     override fun onSample(format: Format, timeUs: Long, data: ByteArray, offset: Int, size: Int) {
-        if (!inDutyWindow(timeUs)) return
         val decoder = decoder ?: createDecoder() ?: return
         decoder.offer(format, timeUs, data, offset, size)
     }
@@ -1208,22 +1207,12 @@ internal class AudioSubtitleSyncController(
      */
     override fun wantsPlaybackPcm(mediaTimeUs: Long, durationUs: Long): Boolean {
         if (!enabled || released || decoder == null || !listening()) return false
-        if (mediaTimeUs < 0 || !inDutyWindow(mediaTimeUs)) return false
+        if (mediaTimeUs < 0) return false
         return timeline.needsAnalysis(mediaTimeUs, durationUs)
     }
 
     override fun onPlaybackPcm(mono: FloatArray, frames: Int, sampleRate: Int, mediaTimeUs: Long) {
         decoder?.offerPlaybackPcm(mono, frames, sampleRate, mediaTimeUs)
-    }
-
-    /**
-     * Once a lock has been refined over a long stretch, analyse one minute in three: enough to follow
-     * later jumps while saving most of the CPU.
-     */
-    private fun inDutyWindow(timeUs: Long): Boolean {
-        if (session?.tracker?.model == null || lockedAtElapsedMs == 0L) return true
-        if (SystemClock.elapsedRealtime() - lockedAtElapsedMs < FULL_ANALYSIS_AFTER_LOCK_MS) return true
-        return (timeUs / DUTY_WINDOW_US) % DUTY_CYCLE == 0L
     }
 
     @Synchronized
@@ -1439,9 +1428,6 @@ internal class AudioSubtitleSyncController(
             if (words.size < 50) return false
             return words.count { it in englishStopWords } >= words.size * 0.15
         }
-        private const val FULL_ANALYSIS_AFTER_LOCK_MS = 10 * 60_000L
-        private const val DUTY_WINDOW_US = 60_000_000L
-        private const val DUTY_CYCLE = 3L
 
         @Volatile
         private var cachedWeights: SileroVadWeights? = null
