@@ -307,6 +307,11 @@ internal class AudioSubtitleSyncController(
     /** The stream this controller listens to (see [onSourceChanged]). */
     val currentSourceKey: String get() = sourceKey
 
+    /** Playback is waiting for a first timing, so look for one more often. */
+    @Volatile var searchesQuickly = false
+
+    val analysedMs: Long get() = (timeline.knownFrameCount() * SpeechTimeline.FRAME_DURATION_MS).toLong()
+
     /** The mapping currently applied to the session's subtitle (subtitle time -> media time), if any. */
     fun currentModel(): SubtitleSyncModel? = model.takeIf { enabled && session != null }
 
@@ -592,7 +597,9 @@ internal class AudioSubtitleSyncController(
         val previous = selectedAudioFormat
         selectedAudioFormat = format
         SyncLog.d("audio track selected: ${describe(format)}")
-        if (previous != null) {
+        // Before the player picks a track, the first one of the file is heard.
+        val heardAnother = previous == null && provisionalAudioFormat?.let { !matches(it, format) } == true
+        if (previous != null || heardAnother) {
             // Another track (a dub, say): speech heard on the previous one must not mix with this one's.
             timeline.clear()
             decoder?.discontinuity()
@@ -1256,7 +1263,11 @@ internal class AudioSubtitleSyncController(
         val now = SystemClock.elapsedRealtime()
         val version = timeline.version
         // Check often while searching so an early estimate lands quickly; relax once confirmed.
-        val interval = if (current.tracker.model == null) SEARCH_INTERVAL_MS else ALIGN_INTERVAL_MS
+        val interval = when {
+            current.tracker.model != null -> ALIGN_INTERVAL_MS
+            searchesQuickly -> HELD_SEARCH_INTERVAL_MS
+            else -> SEARCH_INTERVAL_MS
+        }
         if (current === lastAlignedSession && (version == lastAlignVersion || now - lastAlignAtMs < interval)) {
             return
         }
@@ -1356,6 +1367,7 @@ internal class AudioSubtitleSyncController(
         private const val MIN_TRACK_CUES = 20
         private const val ALIGN_INTERVAL_MS = 8_000L
         private const val SEARCH_INTERVAL_MS = 3_000L
+        private const val HELD_SEARCH_INTERVAL_MS = 1_000L
         private const val RECOGNIZER_REFRESH_MS = 1_000L
         private const val DIAGNOSTICS_HEARTBEAT_MS = 15_000L
         private const val PREFERENCES = "nuvio_audio_sync"

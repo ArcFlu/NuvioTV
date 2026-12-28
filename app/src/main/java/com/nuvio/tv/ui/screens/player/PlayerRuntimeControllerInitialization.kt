@@ -66,6 +66,7 @@ import com.nuvio.tv.core.player.decodeRawPgs
 import com.nuvio.tv.core.player.DolbyVisionCodecFallback
 import com.nuvio.tv.core.player.DolbyVisionBaseLayerPolicy
 import com.nuvio.tv.core.player.BitrateAwareLoadControl
+import com.nuvio.tv.core.player.StockLoadControl
 import com.nuvio.tv.core.player.DolbyVisionConversionConfig
 import com.nuvio.tv.core.player.DolbyVisionConversionStats
 import com.nuvio.tv.core.player.DolbyVisionExtractorsFactory
@@ -613,7 +614,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     backBufferDurationMs = backBufferMsAtBuild,
                     retainBackBufferFromKeyframe = true,
                     budgetBytes = budgetBytes,
-                    allocator = allocator
+                    allocator = allocator,
+                    startHold = startHoldBuffer
                 ).also { currentBitrateAwareLoadControl = it }
             } else {
                 // Stock LoadControl: DefaultLoadControl configured with 1.5s back buffer so 1s rewind doesn't clear buffer.
@@ -624,9 +626,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     "BUFFER_GATE: engine=exo-stock master=off; DefaultLoadControl " +
                             "(1.5s back buffer, no VOD cache) host=${url.safeHost()}"
                 )
-                DefaultLoadControl.Builder()
-                    .setBackBuffer(1_500, /* retainBackBufferFromKeyframe = */ true)
-                    .build()
+                StockLoadControl(startHoldBuffer)
             }
             _loadControl = loadControl
 
@@ -1220,6 +1220,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 // Exception: tunneled playback bypasses the normal video rendering pipeline
                 // so onRenderedFirstFrame() never fires — TunneledFirstReady starts on READY.
                 playWhenReady = false
+                beginSubtitleStartHold(this, startPaused = startPaused, tunneled = isTunneledPlayback)
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.attach(this, context)
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(currentStreamUrl, "prepare")
                 prepare()
@@ -1377,7 +1378,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     shouldEnforceAutoplayOnFirstReady = shouldEnforceAutoplayOnFirstReady,
                                     hasRenderedFirstFrame = hasRenderedFirstFrame,
                                     userPausedManually = userPausedManually,
-                                    startPaused = startPaused,
+                                    startPaused = startPaused || isHoldingStartForSubtitles,
                                     isTunneledPlayback = isTunneledPlayback,
                                 )
                             )
@@ -1576,10 +1577,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                         }
                         if (pendingResumeProgress?.isPercentOnlyResume() == true) {
-                            heldPercentResumeFrameRelease = revealFirstFrame
+                            heldPercentResumeFrameRelease = { revealAfterSubtitleStartHold(revealFirstFrame) }
                         } else {
                             heldPercentResumeFrameRelease = null
-                            revealFirstFrame()
+                            revealAfterSubtitleStartHold(revealFirstFrame)
                         }
                         refreshStableProgressResetGate()
                         cancelFirstFrameWatchdog()
@@ -2267,6 +2268,7 @@ internal fun PlayerRuntimeController.resetLoadingOverlayForNewStream() {
     )
     hasRenderedFirstFrame = false
     heldPercentResumeFrameRelease = null
+    cancelSubtitleStartHold()
     tunneledFirstFrameAssumed = false
     endDetectionArmed = false
     mpvEofSeenClear = false

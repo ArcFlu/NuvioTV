@@ -242,6 +242,7 @@ private fun String.safeMpvTraceHost(): String {
 }
 
 internal fun PlayerRuntimeController.pauseForLifecycle() {
+    cancelSubtitleStartHold(revealPaused = true)
     cancelStreamFallback(showError = true)
     if (streamFallbackSession != null && debridResolveJob?.isActive == true) {
         debridResolveJob?.cancel()

@@ -758,6 +758,10 @@ class PlayerRuntimeController(
         }
     internal var pendingResumeProgress: WatchProgress? = null
     internal var heldPercentResumeFrameRelease: (() -> Unit)? = null
+    internal val startHoldBuffer = com.nuvio.tv.core.player.StartHoldBuffer()
+    internal var subtitleStartHold: SubtitleStartHold? = null
+    /** The stream whose start was already held once; a rebuild of its player doesn't wait again. */
+    internal var subtitleStartHoldDoneUrl: String? = null
     internal val autoSyncOverrides = mutableMapOf<String, AutoSyncOverride>()
     internal var subtitleBeforeToggleOff: SubtitleBeforeToggleOff? = null
     internal var hasRetriedCurrentStreamAfter416: Boolean = false
