@@ -22,6 +22,7 @@ import com.nuvio.tv.ui.screens.player.PlayerSubtitleUtils
 import com.nuvio.tv.ui.screens.player.buildAddonSubtitleTrackId
 import com.nuvio.tv.ui.screens.player.currentPlaybackDurationMs
 import com.nuvio.tv.ui.screens.player.currentPlaybackPositionMs
+import com.nuvio.tv.ui.screens.player.isHoldingStartForSubtitles
 import com.nuvio.tv.ui.screens.player.isPlaybackCurrentlyPlaying
 import com.nuvio.tv.ui.screens.player.isUsingMpvEngine
 import com.nuvio.tv.ui.screens.player.keepMpvPlayingIfNeeded
@@ -152,6 +153,18 @@ internal class AudioSyncFallback private constructor(
                 }
         }
     }
+
+    /**
+     * Playback is held for the subtitle sync: hear the audio from the first second loaded, since
+     * what is loaded before a subtitle is picked would otherwise be lost, and check it more often.
+     */
+    fun listenFromStart() {
+        controller.enabled = true
+        controller.listensBeforeSession = true
+    }
+
+    /** Audio analysed so far, in ms. */
+    fun analysedMs(): Long = controller.analysedMs
 
     /** AutoSync started analysing a subtitle: listen meanwhile, so a takeover starts with audio. */
     fun arm() {
@@ -345,6 +358,7 @@ internal class AudioSyncFallback private constructor(
                 }
                 if (isMpv) controller.spotOnlyAudioLanguage = mpvAudioLanguage()
                 val durationMs = runtime.currentPlaybackDurationMs().takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+                controller.searchesQuickly = runtime.isHoldingStartForSubtitles
                 controller.onPlaybackPosition(runtime.currentPlaybackPositionMs() ?: 0L, durationMs)
                 val model = controller.currentModel()
                 if (current != null && model !== appliedModel) {
