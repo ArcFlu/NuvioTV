@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.ui.util.episodeDescriptionSpoiler
+import com.nuvio.tv.ui.util.shouldHideEpisodeDescription
 import com.nuvio.tv.core.util.formatRuntimeMinutes
 import com.nuvio.tv.ui.util.RtlKeyUtils
 import com.nuvio.tv.ui.util.isRtlLayout
@@ -530,6 +532,8 @@ fun EpisodesRow(
     onScrollToEpisodeHandled: () -> Unit = {},
     anchorEpisodeId: String? = null,
     windowResetKey: String? = null,
+    /** The episode being watched or up next; its description is never blurred. */
+    nextToWatch: com.nuvio.tv.domain.model.NextToWatch? = null,
     ratingMedia: (Video) -> TrackingMediaReference? = { null },
     /**
      * Called when the user moves past the row's start (direction = -1) or end (direction = 1).
@@ -545,6 +549,7 @@ fun EpisodesRow(
     val dedupedEpisodes = remember(episodes) { episodes.distinctBy { it.id } }
     var focusedEpisodeId by remember { mutableStateOf<String?>(null) }
     var optionsEpisode by remember { mutableStateOf<Video?>(null) }
+    var revealedDescriptionIds by remember { mutableStateOf(emptySet<String>()) }
     val isOverlayOpen = optionsEpisode != null
     val cardMetrics = rememberEpisodeCardMetrics(posterCardCornerRadiusDp)
     val density = LocalDensity.current
@@ -696,7 +701,23 @@ fun EpisodesRow(
             val isMarkedWatched = remember(seasonEp, watchedEpisodes) { seasonEp?.let { watchedEpisodes.contains(it) } ?: false }
             val isMarkedRewatched = remember(seasonEp, rewatchedEpisodes) { seasonEp?.let { rewatchedEpisodes.contains(it) } ?: false }
             val episodeFocusRequester = remember(episode.id) { episodeFocusRequesters.getOrPut(episode.id) { FocusRequester() } }
-            val episodeOnClick = remember(episode, onEpisodeClick) { { onEpisodeClick(episode) } }
+            val hideDescription = shouldHideEpisodeDescription(
+                description = episode.overview,
+                blurUnwatched = blurUnwatchedEpisodes,
+                isWatched = isMarkedWatched || progress?.isCompleted() == true,
+                isCurrent = progress?.isInProgress() == true || nextToWatch?.let {
+                    it.nextVideoId == episode.id ||
+                        (seasonEp != null && it.nextSeason == seasonEp.first && it.nextEpisode == seasonEp.second)
+                } == true,
+                isRevealed = episode.id in revealedDescriptionIds
+            )
+            // The first press on a blurred description reveals it; the next one plays.
+            val episodeOnClick = remember(episode, onEpisodeClick, hideDescription) {
+                {
+                    if (hideDescription) revealedDescriptionIds = revealedDescriptionIds + episode.id
+                    else onEpisodeClick(episode)
+                }
+            }
             val episodeOnLongPress = remember(episode.id) { { optionsEpisode = episode } }
             val episodeOnFocused = remember(episode.id) {
                 {
@@ -715,6 +736,7 @@ fun EpisodesRow(
                 isMarkedWatched = isMarkedWatched,
                 isMarkedRewatched = isMarkedRewatched,
                 blurUnwatched = blurUnwatchedEpisodes,
+                hideDescription = hideDescription,
                 suppressMarquee = isOverlayOpen,
                 cardMetrics = cardMetrics,
                 onClick = episodeOnClick,
@@ -825,6 +847,7 @@ private fun EpisodeCard(
     isMarkedWatched: Boolean = false,
     isMarkedRewatched: Boolean = false,
     blurUnwatched: Boolean = false,
+    hideDescription: Boolean = false,
     suppressMarquee: Boolean = false,
     cardMetrics: EpisodeCardMetrics,
     onClick: () -> Unit,
@@ -1164,7 +1187,9 @@ private fun EpisodeCard(
                 if (description.isNotBlank()) {
                     Text(
                         text = description,
-                        modifier = Modifier.align(description.contentTextDirection().toAbsoluteAlignment()),
+                        modifier = Modifier
+                            .align(description.contentTextDirection().toAbsoluteAlignment())
+                            .episodeDescriptionSpoiler(hideDescription),
                         style = descriptionStyle.copy(textDirection = description.contentTextDirection()),
                         maxLines = cardMetrics.descriptionMaxLines,
                         overflow = TextOverflow.Ellipsis
