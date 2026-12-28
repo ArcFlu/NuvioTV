@@ -119,22 +119,29 @@ internal object PcmDownmix {
         centerIndex: Int,
         out: FloatArray,
     ) {
-        val bytesPerSample = if (isFloat) 4 else 2
+        // Copied in one go: reading a direct buffer sample by sample is slow on TV processors.
+        val source = buffer.duplicate().order(buffer.order())
+        source.position(startByte)
+        val count = frames * channels
+        val samples = FloatArray(count)
+        if (isFloat) {
+            source.asFloatBuffer().get(samples, 0, count)
+        } else {
+            val shorts = ShortArray(count)
+            source.asShortBuffer().get(shorts, 0, count)
+            for (i in 0 until count) samples[i] = shorts[i] / 32_768f
+        }
+        val centred = centerIndex in 0 until channels && channels >= 3
+        var base = 0
         for (frame in 0 until frames) {
-            val base = startByte + frame * channels * bytesPerSample
-            if (centerIndex in 0 until channels && channels >= 3) {
-                val left = sample(buffer, base, isFloat)
-                val right = sample(buffer, base + bytesPerSample, isFloat)
-                val center = sample(buffer, base + centerIndex * bytesPerSample, isFloat)
-                out[frame] = CENTER_WEIGHT * center + SIDE_WEIGHT * (left + right)
+            if (centred) {
+                out[frame] = CENTER_WEIGHT * samples[base + centerIndex] + SIDE_WEIGHT * (samples[base] + samples[base + 1])
             } else {
                 var sum = 0f
-                for (c in 0 until channels) sum += sample(buffer, base + c * bytesPerSample, isFloat)
+                for (c in 0 until channels) sum += samples[base + c]
                 out[frame] = sum / channels
             }
+            base += channels
         }
     }
-
-    private fun sample(buffer: ByteBuffer, byteIndex: Int, isFloat: Boolean): Float =
-        if (isFloat) buffer.getFloat(byteIndex) else buffer.getShort(byteIndex) / 32_768f
 }
