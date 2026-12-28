@@ -1183,7 +1183,7 @@
     <string name="layout_season_posters">Season Posters</string>
     <string name="layout_season_posters_sub">Show seasons as posters instead of text tabs when available.</string>
     <string name="layout_blur_unwatched">Blur Unwatched Episodes</string>
-    <string name="layout_blur_unwatched_sub">Blur episode thumbnails until watched to avoid spoilers.</string>
+    <string name="layout_blur_unwatched_sub">Blur thumbnails until watched, and descriptions of episodes ahead. Press OK on a blurred description to reveal it.</string>
     <string name="layout_episode_options_overlay">Episode Options Overlay</string>
     <string name="layout_episode_options_overlay_sub">Choose the appearance shown when holding an episode.</string>
     <string name="layout_episode_options_overlay_none">None</string>

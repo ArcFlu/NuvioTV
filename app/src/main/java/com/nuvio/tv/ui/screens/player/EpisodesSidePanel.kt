@@ -5,6 +5,8 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.util.episodeDescriptionSpoiler
+import com.nuvio.tv.ui.util.shouldHideEpisodeDescription
 import com.nuvio.tv.ui.util.isRtlLayout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -524,6 +526,7 @@ private fun EpisodesListView(
     val episodesListState = rememberLazyListState()
     var seasonTabsFocused by remember { mutableStateOf(false) }
     var detailsEpisode by remember { mutableStateOf<Video?>(null) }
+    var revealedDescriptionIds by remember { mutableStateOf(emptySet<String>()) }
     val isEpisodeWatched: (Video) -> Boolean = { episode ->
         val episodeKey = episode.season?.let { s -> episode.episode?.let { e -> s to e } }
         episodeKey != null && (
@@ -628,8 +631,16 @@ private fun EpisodesListView(
                             currentEpisodeIndex >= 0 -> isCurrent
                             else -> index == 0
                         }
+                        val hideDescription = shouldHideEpisodeDescription(
+                            description = episode.overview,
+                            blurUnwatched = uiState.blurUnwatchedEpisodes,
+                            isWatched = isEpisodeWatched(episode),
+                            isCurrent = isCurrent,
+                            isRevealed = episode.id in revealedDescriptionIds
+                        )
                         EpisodeItem(
                             episode = episode,
+                            hideDescription = hideDescription,
                             isCurrent = isCurrent,
                             isWatched = isEpisodeWatched(episode),
                             blurUnwatched = uiState.blurUnwatchedEpisodes,
@@ -641,7 +652,11 @@ private fun EpisodesListView(
                             onPreviousFromFirstSeason = {
                                 runCatching { seasonTabFocusRequester.requestFocus() }.isSuccess
                             },
-                            onClick = { onEpisodeSelected(episode) },
+                            // The first press on a blurred description reveals it; the next one plays.
+                            onClick = {
+                                if (hideDescription) revealedDescriptionIds = revealedDescriptionIds + episode.id
+                                else onEpisodeSelected(episode)
+                            },
                             onLongClick = { detailsEpisode = episode }
                         )
                     }
@@ -782,6 +797,7 @@ private fun EpisodeItem(
     isCurrent: Boolean,
     isWatched: Boolean = false,
     blurUnwatched: Boolean = false,
+    hideDescription: Boolean = false,
     focusRequester: FocusRequester,
     requestInitialFocus: Boolean,
     availableSeasons: List<Int> = emptyList(),
@@ -982,7 +998,8 @@ private fun EpisodeItem(
                 episode.overview?.takeIf { it.isNotBlank() }?.let {
                     FocusScrollingText(
                         text = it,
-                        focused = isFocused,
+                        modifier = Modifier.episodeDescriptionSpoiler(hideDescription),
+                        focused = isFocused && !hideDescription,
                         style = MaterialTheme.typography.bodySmall.copy(
                             textDirection = it.contentTextDirection()
                         ),

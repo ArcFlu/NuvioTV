@@ -2982,6 +2982,7 @@ private fun MetaDetailsContent(
                                 rewatchedEpisodes = rewatchEpisodes,
                                 episodeWatchedPendingKeys = episodeWatchedPendingKeys,
                                 blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                                nextToWatch = nextToWatch,
                                 episodeOptionsOverlayStyle = episodeOptionsOverlayStyle,
                                 posterCardCornerRadiusDp = posterCardCornerRadiusDp,
                                 onEpisodeClick = episodeClick,
