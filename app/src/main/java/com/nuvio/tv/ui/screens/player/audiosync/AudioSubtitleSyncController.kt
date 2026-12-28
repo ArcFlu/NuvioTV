@@ -307,8 +307,33 @@ internal class AudioSubtitleSyncController(
     /** The stream this controller listens to (see [onSourceChanged]). */
     val currentSourceKey: String get() = sourceKey
 
-    /** Playback is waiting for a first timing, so look for one more often. */
+    /** Playback is waiting for a first timing: analyse on several cores and look for one more often. */
     @Volatile var searchesQuickly = false
+        set(value) {
+            if (field == value) return
+            field = value
+            synchronized(this) { applyUrgency() }
+        }
+
+    private var captureAnalyzer: SpeechAnalyzer? = null
+    private var parallelVad: ParallelVad? = null
+
+    /** Called with the lock held, when the hold starts or ends or the decoder is created. */
+    private fun applyUrgency() {
+        val urgent = searchesQuickly && !released
+        decoder?.urgent = urgent
+        val analyzer = captureAnalyzer
+        if (urgent && analyzer != null) {
+            if (parallelVad == null) {
+                parallelVad = ParallelVad(loadWeights(appContext)) { Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT) }
+            }
+            analyzer.parallel = parallelVad
+        } else {
+            analyzer?.parallel = null
+            parallelVad?.close()
+            parallelVad = null
+        }
+    }
 
     val analysedMs: Long get() = (timeline.knownFrameCount() * SpeechTimeline.FRAME_DURATION_MS).toLong()
 
@@ -1254,7 +1279,11 @@ internal class AudioSubtitleSyncController(
             SyncLog.i("look-ahead capture unavailable for $mime; syncing from playback audio instead")
             liveOnly = true
             if (session != null) notify(AudioSyncStatus.LiveOnly(mime))
-        }.also { decoder = it }
+        }.also {
+            decoder = it
+            captureAnalyzer = analyzer
+            applyUrgency()
+        }
     }
 
     private fun scheduleAlignment() {

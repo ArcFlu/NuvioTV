@@ -150,6 +150,11 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
         return
     }
 
+    // AutoSync compares with the video's own subtitles. Without any it would only wait for them.
+    val nothingToCompareWith = hasScannedTextTracksOnce && _uiState.value.subtitleTracks.isEmpty() &&
+        AudioSyncFallback.of(this) != null
+    val startWithAudio = forceAudio || nothingToCompareWith
+
     automaticSubtitleSyncJob?.cancel()
     AudioSyncFallback.stop(this)
 
@@ -319,14 +324,14 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
                 sharedCandidateDeadlineMs = sharedCandidateDeadlineMs,
             )
 
-            val initialResolved = if (forceAudio) {
+            val initialResolved = if (startWithAudio) {
                 null
             } else {
                 search(withAlternatives = candidateScope == AutoSyncCandidateScope.STARTUP_SEARCH)
             }
             if (
                 initialResolved == null &&
-                !forceAudio &&
+                !startWithAudio &&
                 session.currentApplied == null &&
                 isOwnerValid() &&
                 candidateScope.searchAfterSelectedFailed(analysisOutcome)

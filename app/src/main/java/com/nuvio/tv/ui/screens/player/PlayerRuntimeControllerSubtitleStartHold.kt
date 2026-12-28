@@ -57,6 +57,7 @@ internal fun PlayerRuntimeController.cancelSubtitleStartHold(revealPaused: Boole
     val hold = subtitleStartHold ?: return
     subtitleStartHold = null
     startHoldBuffer.active = false
+    AudioSyncFallback.endHold(this)
     hold.job?.cancel()
     if (revealPaused && hold.reveal != null) {
         _uiState.update { it.copy(showLoadingOverlay = false, loadingMessage = null) }
@@ -134,8 +135,10 @@ private fun PlayerRuntimeController.endSubtitleStartHold(hold: SubtitleStartHold
         PlayerRuntimeController.TAG,
         "SUBTITLE_HOLD end reason=$reason heldMs=$heldMs " +
             "bufferedMs=${player.totalBufferedDuration} analysedMs=${AudioSyncFallback.of(this)?.analysedMs() ?: 0L} " +
-            "offsetMs=${AutoSyncSyncedSubtitle.details.value?.offsetMsAt(player.currentPosition)}"
+            "offsetMs=${AutoSyncSyncedSubtitle.details.value?.offsetMsAt(player.currentPosition)} " +
+            "via=${AutoSyncSyncedSubtitle.status.value?.via} state=${AutoSyncSyncedSubtitle.status.value?.state}"
     )
+    AudioSyncFallback.endHold(this)
     // Nothing is being synced: no reason to keep listening.
     if (reason == SubtitleStartHoldPolicy.Decision.NOT_NEEDED.name || reason == "LIVE") AudioSyncFallback.stop(this)
     val reveal = hold.reveal

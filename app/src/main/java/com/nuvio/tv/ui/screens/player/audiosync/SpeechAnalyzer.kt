@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.screens.player.audiosync
 
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -28,6 +31,27 @@ internal class SpeechAnalyzer(
 
     @Volatile
     var chunkListener: ChunkListener? = null
+
+    /**
+     * When set, audio is collected into blocks that are analysed on several threads. Read by the
+     * analysing thread for every chunk, so it can be switched at any time.
+     */
+    @Volatile
+    var parallel: ParallelVad? = null
+
+    private class Block(val firstFrame: Int, val chunks: List<FloatArray>) {
+        /** Off once the audio was given up (a seek, another track): its result no longer counts. */
+        @Volatile var wanted = true
+        lateinit var result: Future<FloatArray>
+    }
+
+    /** The latest chunks, to warm up the detector for what follows them. */
+    private val recentChunks = ArrayDeque<FloatArray>()
+    private var blockChunks = ArrayList<FloatArray>()
+    private var blockLastFrame = 0
+    private var blockWarmup: List<FloatArray> = emptyList()
+    private var blockOwner: ParallelVad? = null
+    private val pendingBlocks = ArrayDeque<Block>()
 
     private var sourceRate = 0
     private var kernel: ResampleKernel? = null
@@ -61,6 +85,11 @@ internal class SpeechAnalyzer(
         running = false
         chunkFill = 0
         historyLength = 0
+        synchronized(pendingBlocks) { pendingBlocks.forEach { it.wanted = false } }
+        pendingBlocks.clear()
+        blockChunks = ArrayList()
+        blockOwner = null
+        recentChunks.clear()
         vad.reset()
         chunkListener?.onReset()
     }
@@ -89,6 +118,8 @@ internal class SpeechAnalyzer(
 
     private fun start(sampleRate: Int, timeUs: Long) {
         starts++
+        finishBlocks()
+        recentChunks.clear()
         if (sampleRate != sourceRate || kernel == null) {
             sourceRate = sampleRate
             kernel = ResampleKernel.create(sampleRate, SileroVad.SAMPLE_RATE)
@@ -131,14 +162,7 @@ internal class SpeechAnalyzer(
             chunk[chunkFill++] = sample
             if (chunkFill == SileroVad.CHUNK_SAMPLES) {
                 chunkFill = 0
-                val probability = vad.process(chunk)
-                val frame = nextFrame++
-                if (warmupChunks > 0) {
-                    warmupChunks--
-                } else {
-                    timeline.record(frame, probability)
-                    chunkListener?.onChunk(frame, chunk, probability)
-                }
+                analyse(nextFrame++)
             }
         }
         // Drop history the kernel can no longer reach.
@@ -149,6 +173,74 @@ internal class SpeechAnalyzer(
             historyLength -= drop
             historyStart += drop
         }
+    }
+
+    private fun analyse(frame: Int) {
+        val detector = parallel
+        if (warmupChunks > 0) {
+            warmupChunks--
+            vad.process(chunk)
+        } else if (detector != null) {
+            if (blockOwner !== detector) finishBlocks()
+            if (blockChunks.isEmpty()) {
+                blockOwner = detector
+                blockWarmup = recentChunks.toList()
+            }
+            blockChunks.add(chunk.copyOf())
+            blockLastFrame = frame
+            if (blockChunks.size == BLOCK_CHUNKS) submitBlock()
+        } else {
+            if (blockOwner != null) {
+                submitBlock()
+                finishBlocks()
+                vad.reset()
+                recentChunks.forEach { vad.process(it) }
+            }
+            val probability = vad.process(chunk)
+            timeline.record(frame, probability)
+            chunkListener?.onChunk(frame, chunk, probability)
+        }
+        recentChunks.addLast(chunk.copyOf())
+        if (recentChunks.size > BLOCK_WARMUP_CHUNKS) recentChunks.removeFirst()
+    }
+
+    /** Hands the collected chunks to the parallel detector. */
+    private fun submitBlock() {
+        val owner = blockOwner ?: return
+        if (blockChunks.isEmpty()) return
+        val block = Block(blockLastFrame - blockChunks.size + 1, blockChunks)
+        blockChunks = ArrayList(BLOCK_CHUNKS)
+        val record = { probabilities: FloatArray ->
+            synchronized(pendingBlocks) {
+                if (block.wanted) probabilities.forEachIndexed { i, value -> timeline.record(block.firstFrame + i, value) }
+            }
+        }
+        block.result = try {
+            owner.submit(blockWarmup, block.chunks, record)
+        } catch (_: RejectedExecutionException) {
+            // The detector was closed just now: this last block is analysed here.
+            vad.reset()
+            blockWarmup.forEach { vad.process(it) }
+            CompletableFuture.completedFuture(FloatArray(block.chunks.size) { vad.process(block.chunks[it]) }.also(record))
+        }
+        pendingBlocks.addLast(block)
+        while (pendingBlocks.isNotEmpty() && (pendingBlocks.first().result.isDone || pendingBlocks.size > MAX_PENDING_BLOCKS)) {
+            deliverFirstBlock()
+        }
+    }
+
+    /** Waits for the blocks under way; the listener hears chunks in order. */
+    fun finishBlocks() {
+        if (blockChunks.isNotEmpty()) submitBlock()
+        while (pendingBlocks.isNotEmpty()) deliverFirstBlock()
+        blockOwner = null
+    }
+
+    private fun deliverFirstBlock() {
+        val block = pendingBlocks.removeFirst()
+        val probabilities = block.result.get()
+        val listener = chunkListener ?: return
+        for (i in probabilities.indices) listener.onChunk(block.firstFrame + i, block.chunks[i], probabilities[i])
     }
 
     /**
@@ -218,5 +310,9 @@ internal class SpeechAnalyzer(
         private const val CONTINUITY_TOLERANCE_US = 40_000L
         /** The LSTM needs a few chunks after a reset before its output is meaningful. */
         private const val WARMUP_CHUNKS = 4
+        /** About two seconds a block. */
+        private const val BLOCK_CHUNKS = 64
+        private const val BLOCK_WARMUP_CHUNKS = 10
+        private const val MAX_PENDING_BLOCKS = 6
     }
 }

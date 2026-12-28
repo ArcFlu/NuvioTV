@@ -22,7 +22,6 @@ import com.nuvio.tv.ui.screens.player.PlayerSubtitleUtils
 import com.nuvio.tv.ui.screens.player.buildAddonSubtitleTrackId
 import com.nuvio.tv.ui.screens.player.currentPlaybackDurationMs
 import com.nuvio.tv.ui.screens.player.currentPlaybackPositionMs
-import com.nuvio.tv.ui.screens.player.isHoldingStartForSubtitles
 import com.nuvio.tv.ui.screens.player.isPlaybackCurrentlyPlaying
 import com.nuvio.tv.ui.screens.player.isUsingMpvEngine
 import com.nuvio.tv.ui.screens.player.keepMpvPlayingIfNeeded
@@ -161,6 +160,12 @@ internal class AudioSyncFallback private constructor(
     fun listenFromStart() {
         controller.enabled = true
         controller.listensBeforeSession = true
+        controller.searchesQuickly = true
+    }
+
+    /** The hold is over: analyse in the background again. */
+    fun endListeningQuickly() {
+        controller.searchesQuickly = false
     }
 
     /** Audio analysed so far, in ms. */
@@ -339,6 +344,7 @@ internal class AudioSyncFallback private constructor(
 
     private fun release() {
         stop()
+        controller.searchesQuickly = false
         settingsJob?.cancel()
         player?.removeListener(trackListener)
         AudioSyncTaps.detach(controller)
@@ -358,7 +364,6 @@ internal class AudioSyncFallback private constructor(
                 }
                 if (isMpv) controller.spotOnlyAudioLanguage = mpvAudioLanguage()
                 val durationMs = runtime.currentPlaybackDurationMs().takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
-                controller.searchesQuickly = runtime.isHoldingStartForSubtitles
                 controller.onPlaybackPosition(runtime.currentPlaybackPositionMs() ?: 0L, durationMs)
                 val model = controller.currentModel()
                 if (current != null && model !== appliedModel) {
@@ -609,6 +614,11 @@ internal class AudioSyncFallback private constructor(
         /** Stops listening and any session, keeping the fallback for this player's next run. */
         fun stop(runtime: PlayerRuntimeController) {
             synchronized(fallbacks) { fallbacks[runtime] }?.stop()
+        }
+
+        /** Playback no longer waits for [runtime]'s subtitle. */
+        fun endHold(runtime: PlayerRuntimeController) {
+            synchronized(fallbacks) { fallbacks[runtime] }?.endListeningQuickly()
         }
 
         private fun isLoopback(url: String): Boolean = runCatching {

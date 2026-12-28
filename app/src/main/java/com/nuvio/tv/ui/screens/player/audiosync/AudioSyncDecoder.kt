@@ -184,10 +184,12 @@ internal class AudioSyncDecoder(
         }
     }
 
-    private fun stayInBackground() {
-        val current = Process.getThreadPriority(Process.myTid())
-        if (current == Process.THREAD_PRIORITY_BACKGROUND) return
-        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+    /** Playback waits for the analysis: nothing else needs the processor more. */
+    @Volatile var urgent = false
+
+    private fun keepPriority() {
+        val wanted = if (urgent) Process.THREAD_PRIORITY_DEFAULT else Process.THREAD_PRIORITY_BACKGROUND
+        if (Process.getThreadPriority(Process.myTid()) != wanted) Process.setThreadPriority(wanted)
     }
 
     private fun runLoop() {
@@ -225,7 +227,7 @@ internal class AudioSyncDecoder(
                         liveAnalyzer.accept(item.samples, item.samples.size, item.sampleRate, item.timeUs)
                     }
                 }
-                stayInBackground()
+                keepPriority()
             }
         } catch (_: InterruptedException) {
         } catch (error: Throwable) {
