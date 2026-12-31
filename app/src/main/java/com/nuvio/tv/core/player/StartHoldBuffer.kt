@@ -8,29 +8,16 @@ import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 
 /**
- * Lets the player load further ahead than usual while the start of playback is held for the
- * subtitle sync, which can only listen to audio that has been loaded. Bounded by time and memory;
+ * Lets the player load further ahead than usual while the subtitle sync looks for a first timing;
+ * it can only listen to audio that has been loaded. Bounded by time and memory;
  * the normal limits apply again as soon as [active] is off.
  */
 class StartHoldBuffer(private val maxBytes: Long = defaultMaxBytes()) {
     @Volatile
     var active: Boolean = false
-        set(value) {
-            field = value
-            full = false
-        }
 
-    /** The hold has loaded all it may: waiting longer brings no new audio. */
-    @Volatile
-    var full: Boolean = false
-        private set
-
-    fun wantsMore(bufferedDurationUs: Long, allocatedBytes: Long): Boolean {
-        if (!active) return false
-        val more = bufferedDurationUs < MAX_BUFFERED_US && allocatedBytes < maxBytes
-        full = !more
-        return more
-    }
+    fun wantsMore(bufferedDurationUs: Long, allocatedBytes: Long): Boolean =
+        active && bufferedDurationUs < MAX_BUFFERED_US && allocatedBytes < maxBytes
 
     companion object {
         /** Openings can have few lines: replayed starts needed up to about five minutes of audio. */
