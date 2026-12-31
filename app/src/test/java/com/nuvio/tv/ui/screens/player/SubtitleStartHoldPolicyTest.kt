@@ -10,53 +10,47 @@ import org.junit.Test
 
 class SubtitleStartHoldPolicyTest {
     private val syncing = SubtitleStartHoldPolicy.Input(
-        heldMs = 5_000L,
+        elapsedMs = 1_000L,
         subtitle = Subtitle.ADDON,
         choosingSubtitle = false,
         syncIdleMs = 0L,
         synced = false,
-        bufferFullMs = 0L,
     )
 
     private fun decide(input: SubtitleStartHoldPolicy.Input) = SubtitleStartHoldPolicy.decide(input)
 
     @Test
-    fun `waits while the picked subtitle is being synced and plays once it is`() {
+    fun `waits briefly while the picked subtitle is being synced and plays once it is`() {
         assertEquals(Decision.HOLD, decide(syncing))
         assertEquals(Decision.SYNCED, decide(syncing.copy(synced = true)))
     }
 
     @Test
-    fun `never waits longer than the limit`() {
-        assertEquals(Decision.TIMEOUT, decide(syncing.copy(heldMs = SubtitleStartHoldPolicy.MAX_HOLD_MS)))
+    fun `plays after the short wait while the search goes on`() {
+        val released = syncing.copy(elapsedMs = SubtitleStartHoldPolicy.MAX_HOLD_MS)
+        assertEquals(Decision.SEARCH, decide(released))
+        assertEquals(Decision.SYNCED, decide(released.copy(synced = true)))
+        assertEquals(Decision.TIMEOUT, decide(released.copy(elapsedMs = SubtitleStartHoldPolicy.MAX_SEARCH_MS)))
     }
 
     @Test
     fun `embedded subtitles or none do not hold playback`() {
-        assertEquals(Decision.NOT_NEEDED, decide(syncing.copy(subtitle = Subtitle.EMBEDDED, heldMs = 0L)))
-        assertEquals(Decision.NOT_NEEDED, decide(syncing.copy(subtitle = Subtitle.NONE, heldMs = 1_000L)))
+        assertEquals(Decision.NOT_NEEDED, decide(syncing.copy(subtitle = Subtitle.EMBEDDED, elapsedMs = 0L)))
+        assertEquals(Decision.HOLD, decide(syncing.copy(subtitle = Subtitle.NONE, elapsedMs = 200L)))
+        assertEquals(Decision.NOT_NEEDED, decide(syncing.copy(subtitle = Subtitle.NONE)))
     }
 
     @Test
-    fun `waits a limited time for a subtitle to be picked`() {
+    fun `slow add-ons do not keep playback waiting for a subtitle to be picked`() {
         val choosing = syncing.copy(subtitle = Subtitle.NONE, choosingSubtitle = true)
-        assertEquals(Decision.HOLD, decide(choosing.copy(heldMs = 3_000L)))
-        assertEquals(Decision.NOT_NEEDED, decide(choosing.copy(heldMs = SubtitleStartHoldPolicy.MAX_CHOOSING_MS)))
+        assertEquals(Decision.HOLD, decide(choosing))
+        assertEquals(Decision.SEARCH, decide(choosing.copy(elapsedMs = SubtitleStartHoldPolicy.MAX_HOLD_MS)))
     }
 
     @Test
-    fun `a failed sync plays after the handover to the audio had its chance`() {
+    fun `a failed sync ends the search after the handover to the audio had its chance`() {
         assertEquals(Decision.HOLD, decide(syncing.copy(syncIdleMs = 200L)))
         assertEquals(Decision.NOT_NEEDED, decide(syncing.copy(syncIdleMs = SubtitleStartHoldPolicy.SETTLE_MS)))
-    }
-
-    @Test
-    fun `plays once everything loaded has been analysed without a match`() {
-        assertEquals(Decision.HOLD, decide(syncing.copy(bufferFullMs = 2_000L)))
-        assertEquals(
-            Decision.NO_MORE_AUDIO,
-            decide(syncing.copy(heldMs = 12_000L, bufferFullMs = SubtitleStartHoldPolicy.ANALYSE_REST_MS)),
-        )
     }
 
     @Test
@@ -65,12 +59,9 @@ class SubtitleStartHoldPolicyTest {
         assertFalse(buffer.wantsMore(60_000_000L, 10L))
         buffer.active = true
         assertTrue(buffer.wantsMore(60_000_000L, 10L))
-        assertFalse(buffer.full)
         assertFalse(buffer.wantsMore(StartHoldBuffer.MAX_BUFFERED_US, 10L))
-        assertTrue(buffer.full)
         assertFalse(buffer.wantsMore(60_000_000L, 100L))
         buffer.active = false
-        assertFalse(buffer.full)
         assertEquals(80L * 1024L * 1024L, StartHoldBuffer.defaultMaxBytes(200L * 1024L * 1024L))
     }
 }
