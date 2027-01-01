@@ -30,6 +30,20 @@ class SubtitleMojibakeSanitizerTest {
     }
 
     @Test
+    fun repairsAnyDoubleEncodedCharacter() {
+        assertEquals("made in Italy─", SubtitleMojibakeSanitizer.sanitize("made in Italyâ”€").toString())
+        assertEquals("Welco─", SubtitleMojibakeSanitizer.sanitize("Welcoâ”€").toString())
+        assertEquals("🎨 Team 👑", SubtitleMojibakeSanitizer.sanitize("ðŸŽ¨ Team ðŸ‘‘").toString())
+        assertEquals("café niño", SubtitleMojibakeSanitizer.sanitize("cafÃ© niÃ±o").toString())
+    }
+
+    @Test
+    fun leavesAccentedTextUnchanged() {
+        val clean = "château, É… voilà » âgé"
+        assertEquals(clean, SubtitleMojibakeSanitizer.sanitize(clean).toString())
+    }
+
+    @Test
     fun leavesCleanTextUnchanged() {
         val clean = "Hello, world! 123 ♪ ♫ “test”"
         assertEquals(clean, SubtitleMojibakeSanitizer.sanitize(clean).toString())
